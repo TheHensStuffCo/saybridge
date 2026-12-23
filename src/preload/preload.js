@@ -10,6 +10,17 @@ contextBridge.exposeInMainWorld('saybridge', Object.freeze({
   listModels: () => ipcRenderer.invoke('ai:list-models'),
   suggest: (requestId, text) => ipcRenderer.invoke('ai:suggest', { requestId, text }),
   cancelAi: (requestId) => ipcRenderer.invoke('ai:cancel', { requestId }),
+  getAiSetupState: () => ipcRenderer.invoke('ai:setup-state'),
+  checkAiSetup: () => ipcRenderer.invoke('ai:setup-check'),
+  startAiDownload: () => ipcRenderer.invoke('ai:setup-download'),
+  cancelAiDownload: () => ipcRenderer.invoke('ai:setup-cancel'),
+  openOllamaDownloadPage: () => ipcRenderer.invoke('ai:setup-open-download'),
+  onAiSetupState: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('ai:setup-state', listener);
+    return () => ipcRenderer.removeListener('ai:setup-state', listener);
+  },
   onAiStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, status) => callback(status);

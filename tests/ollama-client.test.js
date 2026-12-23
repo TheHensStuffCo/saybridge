@@ -28,12 +28,12 @@ function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-test('production Ollama constants are fixed to 127.0.0.1:11434 and the split timeouts', () => {
+test('production Ollama constants are fixed to 127.0.0.1:11434 and the 30/180 second timeouts', () => {
   assert.equal(OLLAMA_HOST, '127.0.0.1');
   assert.equal(OLLAMA_PORT, 11434);
   assert.equal(OLLAMA_BASE_URL, 'http://127.0.0.1:11434');
-  assert.equal(DEFAULT_TIMEOUT_MS, 15000);
-  assert.equal(WARMUP_TIMEOUT_MS, 60000);
+  assert.equal(DEFAULT_TIMEOUT_MS, 30000);
+  assert.equal(WARMUP_TIMEOUT_MS, 180000);
   assert.equal(KEEP_ALIVE, '60m');
 });
 

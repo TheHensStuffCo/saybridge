@@ -14,7 +14,10 @@
         <h1 id="app-name">Saybridge</h1>
         <span class="local-badge">Stays on this PC</span>
       </div>
-      <div id="ai-status" class="ai-status" role="status" aria-live="polite">Checking local AI...</div>
+      <div class="ai-status-wrap">
+        <div id="ai-status" class="ai-status" role="status" aria-live="polite">Checking local AI...</div>
+        <button id="setup-open" class="btn setup-btn" type="button" aria-haspopup="dialog" aria-controls="setup-dialog" hidden>Set up AI</button>
+      </div>
       <div class="topbar-actions">
         <button id="settings-open" class="btn" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Settings</button>
       </div>
@@ -117,6 +120,9 @@
           <select id="ai-model"></select>
           <p id="ai-model-help" class="hint">Local Ollama models only. Cloud models are hidden and refused.</p>
         </div>
+        <div id="settings-setup-field" class="field" hidden>
+          <button id="settings-setup-open" class="btn" type="button" aria-haspopup="dialog" aria-controls="setup-dialog">Set up AI</button>
+        </div>
       </section>
 
       <section class="settings-group" aria-labelledby="press-settings-heading">
@@ -132,6 +138,48 @@
     <div class="settings-foot">
       <p id="settings-privacy" class="privacy">Settings are saved on this PC only. Nothing you write or say is saved.</p>
       <p id="settings-about" class="about"></p>
+    </div>
+  </dialog>
+
+  <dialog id="setup-dialog" class="settings-dialog setup-dialog" aria-labelledby="setup-title">
+    <div class="settings-head">
+      <h2 id="setup-title">Set up AI</h2>
+      <button id="setup-close" class="btn" type="button">Close</button>
+    </div>
+
+    <div class="setup-body">
+      <p class="setup-note">You can close this and keep using Saybridge. My exact words and the quick buttons work without AI.</p>
+
+      <div id="setup-ready" class="setup-ready" hidden>
+        <p class="setup-ready-text">AI is ready.</p>
+        <button id="setup-ready-close" class="btn primary" type="button">Close</button>
+      </div>
+
+      <div id="setup-steps" class="setup-steps">
+        <section class="setup-step" aria-labelledby="setup-step1-heading">
+          <h3 id="setup-step1-heading">Step 1: Install Ollama</h3>
+          <p>Ollama is a free program that runs the AI on this PC.</p>
+          <div class="setup-step-actions">
+            <button id="setup-open-download" class="btn primary" type="button">Open the Ollama download page</button>
+            <button id="setup-check" class="btn" type="button">Check again</button>
+          </div>
+          <p id="setup-ollama-state" class="setup-state" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="setup-step" aria-labelledby="setup-step2-heading">
+          <h3 id="setup-step2-heading">Step 2: Download the AI model</h3>
+          <p>The AI model is about 2.5 GB. It needs the internet once and may take a while.</p>
+          <progress id="setup-progress-bar" max="100" value="0" hidden></progress>
+          <p id="setup-progress" class="setup-progress" role="status" aria-live="polite"></p>
+          <p id="setup-model-state" class="setup-state"></p>
+          <p id="setup-error" class="setup-error" role="alert" hidden></p>
+          <div class="setup-step-actions">
+            <button id="setup-download" class="btn primary" type="button">Download</button>
+            <button id="setup-cancel" class="btn" type="button" hidden>Cancel</button>
+            <button id="setup-try-again" class="btn primary" type="button" hidden>Try again</button>
+          </div>
+        </section>
+      </div>
     </div>
   </dialog>
 

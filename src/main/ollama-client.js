@@ -6,11 +6,12 @@ const { validateCandidates } = require('./sentence-validator');
 const OLLAMA_HOST = '127.0.0.1';
 const OLLAMA_PORT = 11434;
 const OLLAMA_BASE_URL = 'http://' + OLLAMA_HOST + ':' + OLLAMA_PORT;
-const DEFAULT_TIMEOUT_MS = 15000;
-const WARMUP_TIMEOUT_MS = 60000;
+const DEFAULT_TIMEOUT_MS = 30000;
+const WARMUP_TIMEOUT_MS = 180000;
 const KEEP_ALIVE = '60m';
+const SETUP_MODEL = 'qwen3:4b';
 const MAX_RESPONSE_BYTES = 1024 * 1024;
-const ALLOWED_PATHS = new Set(['/api/tags', '/api/chat', '/api/generate']);
+const ALLOWED_PATHS = new Set(['/api/tags', '/api/chat', '/api/generate', '/api/pull']);
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 
 const SENTENCE_SCHEMA = Object.freeze({
@@ -87,6 +88,18 @@ function mapRequestError(error) {
   if (error.code === 'timeout') return { ok: false, reason: 'timeout' };
   if (error.code === 'aborted') return { ok: false, reason: 'cancelled' };
   return { ok: false, reason: 'unavailable' };
+}
+
+function classifyPullError(message) {
+  const text = String(message || '').toLowerCase();
+  if (/no space left|not enough (disk )?space|insufficient (disk )?space|disk full|enospc/.test(text)) {
+    return 'disk_space';
+  }
+  if (/connection refused|econnrefused|ollama.*stopped/.test(text)) return 'ollama_stopped';
+  if (/no such host|lookup |temporary failure|network|dial tcp|internet|tls|proxy|i\/o timeout|timeout|eof|connection reset/.test(text)) {
+    return 'no_internet';
+  }
+  return 'other';
 }
 
 function parseStructuredReply(content) {
@@ -517,12 +530,220 @@ function createOllamaClient(options) {
     }
   }
 
+  function requestPullStream(signal, onProgress) {
+    return new Promise((resolve) => {
+      let settled = false;
+      let req = null;
+      let res = null;
+      let buffer = '';
+      let sawSuccess = false;
+
+      function cleanup() {
+        if (signal) signal.removeEventListener('abort', onAbort);
+      }
+
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(result);
+      }
+
+      function destroy() {
+        if (res) {
+          res.destroy();
+          res = null;
+        }
+        if (req) {
+          req.destroy();
+          req = null;
+        }
+      }
+
+      function fail(reason, message) {
+        finish({ ok: false, reason, message: message || '' });
+        destroy();
+      }
+
+      function onAbort() {
+        fail('cancelled', '');
+      }
+
+      if (signal && signal.aborted) {
+        resolve({ ok: false, reason: 'cancelled' });
+        return;
+      }
+
+      const bodyText = JSON.stringify({ model: SETUP_MODEL, stream: true });
+      const headers = {
+        Host: OLLAMA_HOST + ':' + port,
+        Accept: 'application/x-ndjson',
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(bodyText, 'utf8'),
+        Connection: 'close'
+      };
+
+      function processLine(line) {
+        if (settled) return;
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let event;
+        try {
+          event = JSON.parse(trimmed);
+        } catch (_error) {
+          fail('other', 'Ollama returned an invalid response while downloading.');
+          return;
+        }
+        if (!event || typeof event !== 'object' || Array.isArray(event)) return;
+        if (typeof event.error === 'string' && event.error.trim() !== '') {
+          fail(classifyPullError(event.error), event.error);
+          return;
+        }
+        if (event.error) {
+          fail('other', 'Ollama reported an error while downloading.');
+          return;
+        }
+        if (event.status === 'success') {
+          sawSuccess = true;
+          return;
+        }
+        if (
+          typeof event.total === 'number' &&
+          typeof event.completed === 'number' &&
+          event.total > 0
+        ) {
+          const percent = Math.max(0, Math.min(100, Math.floor((event.completed / event.total) * 100)));
+          if (typeof onProgress === 'function') {
+            try {
+              onProgress(percent);
+            } catch (_error) {
+              // A listener error does not stop the download.
+            }
+          }
+        }
+      }
+
+      try {
+        req = transport.request(
+          {
+            hostname: OLLAMA_HOST,
+            port,
+            path: '/api/pull',
+            method: 'POST',
+            headers,
+            agent: false
+          },
+          (response) => {
+            res = response;
+            if (settled) {
+              res.resume();
+              return;
+            }
+            if (res.statusCode >= 300 && res.statusCode < 400) {
+              res.resume();
+              fail('redirect_blocked', 'Redirects are blocked');
+              return;
+            }
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+              res.resume();
+              fail('other', 'Ollama could not start the download.');
+              return;
+            }
+
+            res.setEncoding('utf8');
+            res.on('data', (chunk) => {
+              if (settled) return;
+              buffer += chunk;
+              let index = buffer.indexOf('\n');
+              while (index >= 0 && !settled) {
+                const line = buffer.slice(0, index);
+                buffer = buffer.slice(index + 1);
+                processLine(line);
+                index = buffer.indexOf('\n');
+              }
+            });
+            res.on('end', () => {
+              if (settled) return;
+              if (buffer.trim()) processLine(buffer);
+              if (settled) return;
+              if (!sawSuccess) {
+                finish({ ok: false, reason: 'incomplete_stream', message: 'The download ended before it finished.' });
+                return;
+              }
+              finish({ ok: true });
+            });
+            res.on('aborted', () => {
+              if (!settled) finish({ ok: false, reason: 'ollama_stopped', message: 'Ollama stopped.' });
+            });
+            res.on('error', (error) => {
+              if (!settled) fail(classifyPullError(error && error.message ? error.message : ''), error && error.message);
+            });
+          }
+        );
+      } catch (error) {
+        finish({
+          ok: false,
+          reason: classifyPullError(error && error.message ? error.message : ''),
+          message: error && error.message ? error.message : ''
+        });
+        return;
+      }
+
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      if (signal && signal.aborted) {
+        onAbort();
+        return;
+      }
+      req.on('error', (error) => {
+        if (settled) return;
+        const code = error && error.code;
+        if (code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'EPIPE') {
+          finish({ ok: false, reason: 'ollama_stopped', message: 'Ollama stopped.' });
+          return;
+        }
+        finish({
+          ok: false,
+          reason: classifyPullError(error && error.message ? error.message : ''),
+          message: error && error.message ? error.message : ''
+        });
+      });
+      req.write(bodyText);
+      req.end();
+    });
+  }
+
+  async function pullModel(options) {
+    const input = options || {};
+    if (input.model !== undefined && input.model !== SETUP_MODEL) {
+      return { ok: false, reason: 'invalid_model' };
+    }
+    const signal = input.signal;
+    const onProgress = typeof input.onProgress === 'function' ? input.onProgress : null;
+    if (signal && signal.aborted) {
+      return { ok: false, reason: 'cancelled' };
+    }
+    const streamed = await requestPullStream(signal, onProgress);
+    if (!streamed.ok) return streamed;
+
+    const confirmTimeout =
+      typeof input.confirmTimeoutMs === 'number' && input.confirmTimeoutMs > 0
+        ? input.confirmTimeoutMs
+        : defaultTimeoutMs;
+    const confirmed = await inspectModel(SETUP_MODEL, signal, confirmTimeout);
+    if (!confirmed.ok) {
+      if (confirmed.reason === 'model_missing') return { ok: false, reason: 'model_not_listed' };
+      return confirmed;
+    }
+    return { ok: true, model: SETUP_MODEL, percent: 100 };
+  }
+
   return {
     port,
     listModels,
     suggest,
     warmup,
     unload,
+    pullModel,
     getPreferredMode: () => (useGenerate ? 'generate' : 'chat')
   };
 }
@@ -537,6 +758,8 @@ module.exports = {
   DEFAULT_TIMEOUT_MS,
   WARMUP_TIMEOUT_MS,
   KEEP_ALIVE,
+  SETUP_MODEL,
+  classifyPullError,
   SENTENCE_SCHEMA,
   SYSTEM_PROMPT,
   formatUserMessage

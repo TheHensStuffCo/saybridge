@@ -21,6 +21,24 @@
     stop: document.getElementById('stop'),
     again: document.getElementById('again'),
     aiStatus: document.getElementById('ai-status'),
+    setupOpen: document.getElementById('setup-open'),
+    settingsSetupField: document.getElementById('settings-setup-field'),
+    settingsSetupOpen: document.getElementById('settings-setup-open'),
+    setupDialog: document.getElementById('setup-dialog'),
+    setupClose: document.getElementById('setup-close'),
+    setupReady: document.getElementById('setup-ready'),
+    setupReadyClose: document.getElementById('setup-ready-close'),
+    setupSteps: document.getElementById('setup-steps'),
+    setupOllamaState: document.getElementById('setup-ollama-state'),
+    setupOpenDownload: document.getElementById('setup-open-download'),
+    setupCheck: document.getElementById('setup-check'),
+    setupModelState: document.getElementById('setup-model-state'),
+    setupDownload: document.getElementById('setup-download'),
+    setupCancel: document.getElementById('setup-cancel'),
+    setupProgress: document.getElementById('setup-progress'),
+    setupProgressBar: document.getElementById('setup-progress-bar'),
+    setupError: document.getElementById('setup-error'),
+    setupTryAgain: document.getElementById('setup-try-again'),
     settingsOpen: document.getElementById('settings-open'),
     settingsDialog: document.getElementById('settings-dialog'),
     settingsClose: document.getElementById('settings-close'),
@@ -50,6 +68,10 @@
   const CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine?';
   let choiceProbe = null;
   let currentState = null;
+  let latestAiStatus = { state: 'loading', message: 'Checking local AI...' };
+  let latestSetupState = { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
+  let setupPollTimer = null;
+  let setupCheckInFlight = false;
 
   function createButton(label, className, onClick) {
     const button = document.createElement('button');
@@ -193,6 +215,7 @@
       !settings.aiEnabled || elements.aiModel.dataset.loading === 'true';
     setControlValue(elements.repeatIgnore, Number(settings.repeatIgnoreMs) / 1000);
     elements.repeatOutput.textContent = formatSeconds(settings.repeatIgnoreMs);
+    updateSetupButtons();
   }
 
   function buildStaticControls() {
@@ -276,12 +299,182 @@
     elements.voiceHelp.textContent = 'Only voices installed on this PC are shown.';
   }
 
+  function updateSetupButtons() {
+    const enabled = controller ? controller.getSnapshot().settings.aiEnabled : true;
+    const state = latestAiStatus && latestAiStatus.state;
+    const show = Boolean(
+      enabled && ['unavailable', 'model_missing', 'error', 'downloading'].includes(state)
+    );
+    if (elements.setupOpen) elements.setupOpen.hidden = !show;
+    if (elements.settingsSetupOpen) elements.settingsSetupOpen.hidden = !show;
+    if (elements.settingsSetupField) elements.settingsSetupField.hidden = !show;
+  }
+
   function applyAiStatus(status) {
     if (!elements.aiStatus) return;
     if (status && typeof status.message === 'string' && status.message) {
+      latestAiStatus = {
+        state: typeof status.state === 'string' ? status.state : '',
+        message: status.message
+      };
       elements.aiStatus.textContent = status.message;
-      elements.aiStatus.dataset.state = typeof status.state === 'string' ? status.state : '';
+      elements.aiStatus.dataset.state = latestAiStatus.state;
     }
+    updateSetupButtons();
+  }
+
+  function renderSetupState(next) {
+    if (!elements.setupDialog) return;
+    const state = next && typeof next === 'object' ? next : latestSetupState;
+    latestSetupState = Object.assign(
+      { status: 'checking', percent: 0, message: '', reason: '' },
+      state
+    );
+    const status = latestSetupState.status || 'checking';
+    const percent = Math.max(0, Math.min(100, Math.round(Number(latestSetupState.percent) || 0)));
+    const isReady = status === 'ready';
+
+    elements.setupReady.hidden = !isReady;
+    elements.setupSteps.hidden = isReady;
+    elements.setupClose.hidden = isReady;
+    if (isReady) {
+      elements.setupProgress.hidden = true;
+      elements.setupProgressBar.hidden = true;
+      elements.setupError.hidden = true;
+      return;
+    }
+
+    elements.setupClose.hidden = false;
+    elements.setupProgressBar.hidden = status !== 'downloading';
+    elements.setupProgressBar.value = percent;
+    elements.setupProgress.hidden = status !== 'downloading' && status !== 'warming';
+    elements.setupProgress.textContent =
+      status === 'downloading'
+        ? 'Downloading: ' + percent + '%'
+        : status === 'warming'
+          ? 'Download complete. Starting AI...'
+          : '';
+    elements.setupCancel.hidden = status !== 'downloading';
+    elements.setupDownload.hidden =
+      status === 'downloading' || status === 'warming' || status === 'error';
+    elements.setupDownload.disabled =
+      status === 'checking' ||
+      status === 'ollama_missing' ||
+      status === 'downloading' ||
+      status === 'warming' ||
+      status === 'error';
+    elements.setupTryAgain.hidden = status !== 'error';
+    elements.setupError.hidden = status !== 'error';
+    elements.setupError.textContent =
+      status === 'error'
+        ? latestSetupState.message || 'The AI model could not be downloaded. Press Try again.'
+        : '';
+    elements.setupOllamaState.textContent =
+      status === 'checking'
+        ? 'Checking for Ollama...'
+        : status === 'ollama_missing'
+          ? 'Ollama is not found yet. Install it, then press Check again.'
+          : 'Ollama is running.';
+    elements.setupModelState.textContent =
+      status === 'checking'
+        ? ''
+        : status === 'ollama_missing'
+          ? 'Install Ollama first.'
+          : status === 'model_missing'
+            ? latestSetupState.message || 'The AI model is not downloaded yet.'
+            : status === 'downloading'
+              ? 'Downloading the AI model...'
+              : status === 'warming'
+                ? 'Starting the AI model...'
+                : '';
+  }
+
+  async function runSetupCheck(showChecking) {
+    if (setupCheckInFlight) return;
+    if (!window.saybridge || typeof window.saybridge.checkAiSetup !== 'function') {
+      renderSetupState({
+        status: 'error',
+        percent: 0,
+        message: 'The AI model could not be downloaded. Press Try again.',
+        reason: 'other'
+      });
+      return;
+    }
+    setupCheckInFlight = true;
+    if (
+      showChecking &&
+      latestSetupState.status !== 'downloading' &&
+      latestSetupState.status !== 'warming'
+    ) {
+      renderSetupState({ status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' });
+    }
+    try {
+      const state = await window.saybridge.checkAiSetup();
+      if (state) renderSetupState(state);
+    } catch (_error) {
+      renderSetupState({
+        status: 'error',
+        percent: 0,
+        message: 'The AI model could not be downloaded. Press Try again.',
+        reason: 'other'
+      });
+    } finally {
+      setupCheckInFlight = false;
+    }
+  }
+
+  async function startSetupDownload() {
+    if (!window.saybridge || typeof window.saybridge.startAiDownload !== 'function') return;
+    if (latestSetupState.status === 'downloading' || latestSetupState.status === 'warming') return;
+    try {
+      const result = await window.saybridge.startAiDownload();
+      if (result && result.state) renderSetupState(result.state);
+    } catch (_error) {
+      renderSetupState({
+        status: 'error',
+        percent: 0,
+        message: 'The AI model could not be downloaded. Press Try again.',
+        reason: 'other'
+      });
+    }
+  }
+
+  async function cancelSetupDownload() {
+    if (!window.saybridge || typeof window.saybridge.cancelAiDownload !== 'function') return;
+    try {
+      const state = await window.saybridge.cancelAiDownload();
+      if (state) renderSetupState(state);
+    } catch (_error) {
+      // Keep the current visible setup state if cancellation fails.
+    }
+  }
+
+  async function openOllamaDownloadPage() {
+    if (!window.saybridge || typeof window.saybridge.openOllamaDownloadPage !== 'function') return;
+    try {
+      await window.saybridge.openOllamaDownloadPage();
+    } catch (_error) {
+      // The setup panel keeps working if the browser cannot be opened.
+    }
+  }
+
+  function openSetupDialog() {
+    if (!elements.setupDialog) return;
+    if (elements.settingsDialog && elements.settingsDialog.open) elements.settingsDialog.close();
+    if (!elements.setupDialog.open) {
+      if (typeof elements.setupDialog.showModal === 'function') elements.setupDialog.showModal();
+      else elements.setupDialog.setAttribute('open', '');
+    }
+    renderSetupState(latestSetupState);
+    runSetupCheck(true);
+    if (setupPollTimer) clearInterval(setupPollTimer);
+    setupPollTimer = window.setInterval(function () { runSetupCheck(false); }, 5000);
+    if (!elements.setupClose.hidden) elements.setupClose.focus();
+    else elements.setupReadyClose.focus();
+  }
+
+  function closeSetupDialog() {
+    if (elements.setupDialog && elements.setupDialog.open) elements.setupDialog.close();
   }
 
   async function populateModelSelect() {
@@ -431,6 +624,20 @@
   }
 
   function bindEvents() {
+    elements.setupOpen.addEventListener('click', openSetupDialog);
+    elements.settingsSetupOpen.addEventListener('click', openSetupDialog);
+    elements.setupClose.addEventListener('click', closeSetupDialog);
+    elements.setupReadyClose.addEventListener('click', closeSetupDialog);
+    elements.setupOpenDownload.addEventListener('click', openOllamaDownloadPage);
+    elements.setupCheck.addEventListener('click', function () { runSetupCheck(true); });
+    elements.setupDownload.addEventListener('click', startSetupDownload);
+    elements.setupTryAgain.addEventListener('click', startSetupDownload);
+    elements.setupCancel.addEventListener('click', cancelSetupDownload);
+    elements.setupDialog.addEventListener('close', function () {
+      if (setupPollTimer) clearInterval(setupPollTimer);
+      setupPollTimer = null;
+    });
+
     elements.wordsInput.addEventListener('input', function () {
       if (controller) controller.setText(elements.wordsInput.value);
     });
@@ -528,6 +735,16 @@
     if (bridge && typeof bridge.onAiStatus === 'function') {
       unsubscribeAiStatus = bridge.onAiStatus(applyAiStatus);
     }
+    if (bridge && typeof bridge.onAiSetupState === 'function') {
+      bridge.onAiSetupState(renderSetupState);
+    }
+    if (bridge && typeof bridge.getAiSetupState === 'function') {
+      try {
+        renderSetupState(await bridge.getAiSetupState());
+      } catch (_error) {
+        // The setup panel gets a fresh state when it opens.
+      }
+    }
     if (bridge && typeof bridge.getAiStatus === 'function') {
       try {
         applyAiStatus(await bridge.getAiStatus());
@@ -550,6 +767,7 @@
     }
 
     controller.refreshVoiceAvailability();
+    updateSetupButtons();
 
     window.addEventListener('beforeunload', function () {
       if (controller) {

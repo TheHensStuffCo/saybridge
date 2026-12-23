@@ -87,10 +87,10 @@ test('the display name is Saybridge, the package is saybridge, and the publisher
   assert.match(appJs, /parts\.join\(' · '\)/);
 });
 
-test('startup warm-up may take 60 seconds, but sentence requests still have 15 seconds', () => {
+test('startup warm-up may take 180 seconds, but sentence requests still have 30 seconds', () => {
   const clientJs = read('src/main/ollama-client.js');
-  assert.match(clientJs, /const DEFAULT_TIMEOUT_MS = 15000/);
-  assert.match(clientJs, /const WARMUP_TIMEOUT_MS = 60000/);
+  assert.match(clientJs, /const DEFAULT_TIMEOUT_MS = 30000/);
+  assert.match(clientJs, /const WARMUP_TIMEOUT_MS = 180000/);
   assert.match(mainJs, /timeoutMs:\s*WARMUP_TIMEOUT_MS/);
   assert.match(mainJs, /timeoutMs:\s*DEFAULT_TIMEOUT_MS/);
 });
@@ -196,6 +196,47 @@ test('full headings stay accessible and small-window Settings stays at least 64 
   assert.match(html, /id="speech-heading" aria-label="Speaking"/);
   assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.topbar \.btn\s*\{[^}]*min-height:\s*64px/s);
   assert.equal(/\.topbar \.btn\s*\{[^}]*min-height:\s*56px/s.test(css), false);
+});
+
+test('AI setup UI, fixed setup model, fixed browser address, and local-only pull security are in place', () => {
+  const setupJs = read('src/main/ai-setup.js');
+  const ollamaJs = read('src/main/ollama-client.js');
+  assert.match(setupJs, /const OLLAMA_DOWNLOAD_URL = 'https:\/\/ollama\.com\/download\/windows'/);
+  assert.match(setupJs, /const \{ SETUP_MODEL, WARMUP_TIMEOUT_MS \} = require\('\.\/ollama-client'\)/);
+  assert.match(ollamaJs, /const SETUP_MODEL = 'qwen3:4b'/);
+  assert.match(mainJs, /shell\.openExternal\(OLLAMA_DOWNLOAD_URL\)/);
+  assert.equal((mainJs.match(/openExternal\(/g) || []).length, 1);
+  assert.match(mainJs, /ipcMain\.handle\('ai:setup-open-download', async \(event\)/);
+  assert.match(preloadJs, /openOllamaDownloadPage: \(\) => ipcRenderer\.invoke\('ai:setup-open-download'\)/);
+  assert.match(mainJs, /ipcMain\.handle\('ai:setup-download', \(event\)/);
+  assert.match(preloadJs, /startAiDownload: \(\) => ipcRenderer\.invoke\('ai:setup-download'\)/);
+  assert.match(ollamaJs, /JSON\.stringify\(\{ model: SETUP_MODEL, stream: true \}\)/);
+  assert.equal(/insecure/.test(ollamaJs), false);
+  assert.equal(/insecure/.test(setupJs), false);
+  assert.match(mainJs, /Downloading AI model\.\.\. ' \+ \(state\.percent \|\| 0\) \+ '%'/);
+  assert.match(mainJs, /if \(setupService\) setupService\.dispose\(\)/);
+
+  assert.match(html, /id="setup-open" class="btn setup-btn" type="button"[^>]*>Set up AI<\/button>/);
+  assert.match(html, /id="settings-setup-open" class="btn" type="button"[^>]*>Set up AI<\/button>/);
+  assert.match(html, /Step 1: Install Ollama/);
+  assert.match(html, /Ollama is a free program that runs the AI on this PC\./);
+  assert.match(html, /id="setup-open-download"[^>]*>Open the Ollama download page<\/button>/);
+  assert.match(html, /id="setup-check"[^>]*>Check again<\/button>/);
+  assert.match(html, /Step 2: Download the AI model/);
+  assert.match(html, /The AI model is about 2\.5 GB\. It needs the internet once and may take a while\./);
+  assert.match(html, /id="setup-download"[^>]*>Download<\/button>/);
+  assert.match(html, /id="setup-cancel"[^>]*>Cancel<\/button>/);
+  assert.match(html, /AI is ready\./);
+  assert.match(html, /id="setup-ready-close"[^>]*>Close<\/button>/);
+  assert.match(html, /You can close this and keep using Saybridge\. My exact words and the quick buttons work without AI\./);
+  assert.match(html, /id="setup-try-again"[^>]*>Try again<\/button>/);
+
+  const headerEnd = html.indexOf('</header>');
+  const setupOpenAt = html.indexOf('id="setup-open"');
+  const mainStart = html.indexOf('<main class="layout">');
+  assert.ok(setupOpenAt > 0 && setupOpenAt < headerEnd && headerEnd < mainStart);
+  assert.match(appJs, /window\.setInterval\(function \(\) \{ runSetupCheck\(false\); \}, 5000\)/);
+  assert.match(appJs, /'Downloading: ' \+ percent \+ '%'/);
 });
 
 test('the four fixed choice positions and the 24 word buttons are present', () => {

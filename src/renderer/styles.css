@@ -129,8 +129,15 @@ input:focus {
   min-height: 56px;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .topbar .btn {
-  min-height: 56px;
+  min-width: 132px;
+  min-height: 64px;
 }
 
 .brand {
@@ -423,6 +430,138 @@ h2 {
   align-items: stretch;
 }
 
+.settings-dialog {
+  width: min(920px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 3px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.settings-dialog::backdrop {
+  background: rgba(10, 16, 22, 0.62);
+}
+
+.settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  border-bottom: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.settings-head .btn {
+  min-width: 128px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  padding: 14px 18px;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.settings-group h3 {
+  margin: 0;
+  font-size: calc(var(--base) * 1.02);
+  line-height: 1.2;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: var(--base);
+  font-weight: 600;
+}
+
+.field-value {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--base);
+}
+
+.field input[type="range"] {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.field .hint {
+  margin: 0;
+  font-size: var(--base);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: var(--base);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.settings-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 18px 16px;
+  border-top: 2px solid var(--border);
+}
+
+.privacy {
+  margin: 0;
+  font-weight: 600;
+}
+
+.about {
+  margin: 0;
+  color: var(--muted);
+}
+
 .btn.big {
   min-height: 76px;
   padding-left: 20px;
@@ -461,6 +600,12 @@ html[data-contrast="high"] .words-input {
 
 html[data-contrast="high"] .speech-panel button:focus {
   outline-color: var(--focus);
+}
+
+@media (max-width: 760px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (hover: hover) {

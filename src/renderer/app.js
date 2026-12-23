@@ -18,10 +18,29 @@
     spokenSentence: document.getElementById('spoken-sentence'),
     voiceNotice: document.getElementById('voice-notice'),
     stop: document.getElementById('stop'),
-    again: document.getElementById('again')
+    again: document.getElementById('again'),
+    settingsOpen: document.getElementById('settings-open'),
+    settingsDialog: document.getElementById('settings-dialog'),
+    settingsClose: document.getElementById('settings-close'),
+    voiceSelect: document.getElementById('voice-select'),
+    voiceHelp: document.getElementById('voice-help'),
+    speed: document.getElementById('speed'),
+    speedOutput: document.getElementById('speed-output'),
+    volume: document.getElementById('volume'),
+    volumeOutput: document.getElementById('volume-output'),
+    textSize: document.getElementById('text-size'),
+    textSizeOutput: document.getElementById('text-size-output'),
+    highContrast: document.getElementById('high-contrast'),
+    aiEnabled: document.getElementById('ai-enabled'),
+    aiModel: document.getElementById('ai-model'),
+    repeatIgnore: document.getElementById('repeat-ignore'),
+    repeatOutput: document.getElementById('repeat-output'),
+    settingsAbout: document.getElementById('settings-about')
   };
 
   let controller = null;
+  let speech = null;
+  let appInfo = null;
   const choiceElements = [];
 
   function createButton(label, className, onClick) {
@@ -33,9 +52,20 @@
     return button;
   }
 
+  function formatSeconds(milliseconds) {
+    const seconds = Number(milliseconds) / 1000;
+    return seconds.toFixed(1) + (seconds === 1 ? ' second' : ' seconds');
+  }
+
+  function setControlValue(control, value) {
+    const stringValue = String(value);
+    if (control.value !== stringValue) control.value = stringValue;
+  }
+
   function render(state) {
-    document.documentElement.dataset.textSize = String(state.settings.textSize);
-    document.documentElement.dataset.contrast = state.settings.highContrast ? 'high' : 'normal';
+    const settings = state.settings;
+    document.documentElement.dataset.textSize = String(settings.textSize);
+    document.documentElement.dataset.contrast = settings.highContrast ? 'high' : 'normal';
 
     if (elements.wordsInput.value !== state.text) {
       elements.wordsInput.value = state.text;
@@ -64,6 +94,19 @@
     elements.spokenSentence.dataset.empty = state.spokenText ? 'false' : 'true';
     elements.voiceNotice.textContent = state.voiceNotice;
     elements.again.disabled = !state.canSayAgain;
+
+    setControlValue(elements.speed, settings.speed);
+    elements.speedOutput.textContent = Number(settings.speed).toFixed(1);
+    const volumePercent = Math.round(Number(settings.volume) * 100);
+    setControlValue(elements.volume, volumePercent);
+    elements.volumeOutput.textContent = volumePercent + '%';
+    setControlValue(elements.textSize, settings.textSize);
+    elements.textSizeOutput.textContent = settings.textSize + ' px';
+    elements.highContrast.checked = Boolean(settings.highContrast);
+    elements.aiEnabled.checked = Boolean(settings.aiEnabled);
+    elements.aiModel.disabled = !settings.aiEnabled;
+    setControlValue(elements.repeatIgnore, Number(settings.repeatIgnoreMs) / 1000);
+    elements.repeatOutput.textContent = formatSeconds(settings.repeatIgnoreMs);
   }
 
   function buildStaticControls() {
@@ -102,6 +145,136 @@
     }
   }
 
+  function populateVoiceSelect() {
+    if (!speech) return;
+    const voices = speech.getLocalVoices();
+    const current = controller ? controller.getSnapshot().settings.voiceURI : '';
+    elements.voiceSelect.textContent = '';
+
+    if (voices.length === 0) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'No Windows voices found';
+      elements.voiceSelect.appendChild(option);
+      elements.voiceSelect.disabled = true;
+      elements.voiceHelp.textContent =
+        'No Windows voices were found. Sentences still show in large text.';
+      return;
+    }
+
+    elements.voiceSelect.disabled = false;
+    let selected = voices[0].voiceURI;
+    voices.forEach(function (voice) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = voice.name + (voice.lang ? ' — ' + voice.lang : '');
+      elements.voiceSelect.appendChild(option);
+      if (voice.voiceURI === current) selected = voice.voiceURI;
+    });
+    elements.voiceSelect.value = selected;
+    elements.voiceHelp.textContent = 'Only voices installed on this PC are shown.';
+  }
+
+  function populateModelSelect() {
+    const current = controller ? controller.getSnapshot().settings.aiModel : '';
+    elements.aiModel.textContent = '';
+    const option = document.createElement('option');
+    option.value = current;
+    option.textContent = current;
+    elements.aiModel.appendChild(option);
+    elements.aiModel.value = current;
+  }
+
+  function previewSettings(patch) {
+    if (controller) controller.updateSettings(patch);
+  }
+
+  async function persistSettings(patch) {
+    if (controller) controller.updateSettings(patch);
+    if (!window.speakForMe || typeof window.speakForMe.saveSettings !== 'function') return;
+    try {
+      const saved = await window.speakForMe.saveSettings(patch);
+      if (saved && controller) controller.updateSettings(saved);
+    } catch (_error) {
+      // Keep the in-memory settings usable if disk persistence fails.
+    }
+  }
+
+  function bindSettingsEvents() {
+    elements.settingsOpen.addEventListener('click', function () {
+      populateVoiceSelect();
+      populateModelSelect();
+      if (typeof elements.settingsDialog.showModal === 'function') {
+        elements.settingsDialog.showModal();
+      } else {
+        elements.settingsDialog.setAttribute('open', '');
+      }
+      if (!elements.voiceSelect.disabled) {
+        elements.voiceSelect.focus();
+      } else {
+        elements.settingsClose.focus();
+      }
+    });
+
+    elements.settingsClose.addEventListener('click', function () {
+      elements.settingsDialog.close();
+    });
+
+    elements.settingsDialog.addEventListener('close', function () {
+      elements.settingsOpen.focus();
+    });
+
+    elements.voiceSelect.addEventListener('change', function () {
+      if (elements.voiceSelect.value) {
+        persistSettings({ voiceURI: elements.voiceSelect.value });
+      }
+    });
+
+    elements.speed.addEventListener('input', function () {
+      previewSettings({ speed: Number(elements.speed.value) });
+    });
+    elements.speed.addEventListener('change', function () {
+      persistSettings({ speed: Number(elements.speed.value) });
+    });
+
+    elements.volume.addEventListener('input', function () {
+      previewSettings({ volume: Number(elements.volume.value) / 100 });
+    });
+    elements.volume.addEventListener('change', function () {
+      persistSettings({ volume: Number(elements.volume.value) / 100 });
+    });
+
+    elements.textSize.addEventListener('input', function () {
+      previewSettings({ textSize: Number(elements.textSize.value) });
+    });
+    elements.textSize.addEventListener('change', function () {
+      persistSettings({ textSize: Number(elements.textSize.value) });
+    });
+
+    elements.highContrast.addEventListener('change', function () {
+      persistSettings({ highContrast: elements.highContrast.checked });
+    });
+
+    elements.aiEnabled.addEventListener('change', function () {
+      persistSettings({ aiEnabled: elements.aiEnabled.checked });
+    });
+
+    elements.aiModel.addEventListener('change', function () {
+      if (elements.aiModel.value) {
+        persistSettings({ aiModel: elements.aiModel.value });
+      }
+    });
+
+    elements.repeatIgnore.addEventListener('input', function () {
+      previewSettings({ repeatIgnoreMs: Math.round(Number(elements.repeatIgnore.value) * 1000) });
+    });
+    elements.repeatIgnore.addEventListener('change', function () {
+      persistSettings({
+        repeatIgnoreMs: Math.round(Number(elements.repeatIgnore.value) * 1000)
+      });
+    });
+  }
+
   function bindEvents() {
     elements.wordsInput.addEventListener('input', function () {
       if (controller) controller.setText(elements.wordsInput.value);
@@ -129,38 +302,64 @@
     elements.again.addEventListener('click', function () {
       if (controller) controller.sayAgain();
     });
+
+    bindSettingsEvents();
   }
 
   async function init() {
-    let info = null;
     try {
       if (window.speakForMe && typeof window.speakForMe.getAppInfo === 'function') {
-        info = await window.speakForMe.getAppInfo();
+        appInfo = await window.speakForMe.getAppInfo();
       }
     } catch (_error) {
-      info = null;
+      appInfo = null;
     }
-    if (info && info.appName) {
-      document.title = info.appName;
-      elements.appName.textContent = info.appName;
+
+    let savedSettings = null;
+    try {
+      if (window.speakForMe && typeof window.speakForMe.getSettings === 'function') {
+        savedSettings = await window.speakForMe.getSettings();
+      }
+    } catch (_error) {
+      savedSettings = null;
+    }
+
+    if (appInfo && appInfo.appName) {
+      document.title = appInfo.appName;
+      elements.appName.textContent = appInfo.appName;
+    }
+    if (appInfo) {
+      const parts = [appInfo.appName, appInfo.publisher, appInfo.contact].filter(Boolean);
+      elements.settingsAbout.textContent =
+        parts.join(' · ') + (appInfo.disclaimer ? ' — ' + appInfo.disclaimer : '');
     }
 
     buildStaticControls();
     bindEvents();
 
     const synth = window.speechSynthesis || null;
-    const speech = createSpeech(synth, window.SpeechSynthesisUtterance);
+    speech = createSpeech(synth, window.SpeechSynthesisUtterance);
     speech.refreshVoices();
+
+    const initialSettings = Object.assign(
+      {},
+      constants.DEFAULT_SETTINGS,
+      savedSettings && typeof savedSettings === 'object' ? savedSettings : {}
+    );
 
     controller = createController({
       quickButtons: constants.QUICK_BUTTONS,
-      settings: Object.assign({}, constants.DEFAULT_SETTINGS),
+      settings: initialSettings,
       speech: speech,
       onChange: render
     });
 
+    populateVoiceSelect();
+    populateModelSelect();
+
     function voicesChanged() {
       speech.refreshVoices();
+      populateVoiceSelect();
       if (controller) controller.refreshVoiceAvailability();
     }
 

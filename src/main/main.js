@@ -4,6 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, screen, session } = require('electron');
 const brand = require('../brand');
+const { createSettingsStore } = require('./settings-store');
 
 const INDEX_PATH = path.join(__dirname, '..', 'renderer', 'index.html');
 const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'preload.js');
@@ -33,6 +34,8 @@ app.setName(brand.appName);
 app.setAppUserModelId('HensStuffCo.AssistiveSpeech');
 
 let mainWindow = null;
+let settingsStore = null;
+let currentSettings = null;
 
 function lockDownSession(targetSession) {
   targetSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
@@ -56,15 +59,33 @@ function isTrustedSender(event) {
   return frame.url === INDEX_URL;
 }
 
+function requireTrustedSender(event) {
+  if (!isTrustedSender(event)) throw new Error('Untrusted sender');
+}
+
 function registerIpc() {
   ipcMain.handle('app:get-info', (event) => {
-    if (!isTrustedSender(event)) throw new Error('Untrusted sender');
+    requireTrustedSender(event);
     return {
       appName: brand.appName,
       publisher: brand.publisher,
       contact: brand.contact,
       disclaimer: brand.disclaimer
     };
+  });
+
+  ipcMain.handle('settings:get', (event) => {
+    requireTrustedSender(event);
+    return Object.assign({}, currentSettings);
+  });
+
+  ipcMain.handle('settings:save', (event, patch) => {
+    requireTrustedSender(event);
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new TypeError('Invalid settings');
+    }
+    currentSettings = settingsStore.save(patch);
+    return Object.assign({}, currentSettings);
   });
 }
 
@@ -146,6 +167,8 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     lockDownSession(session.defaultSession);
+    settingsStore = createSettingsStore({ directory: app.getPath('userData') });
+    currentSettings = settingsStore.load();
     registerIpc();
     createWindow();
   });

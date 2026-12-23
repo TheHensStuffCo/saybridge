@@ -14,6 +14,9 @@
         <h1 id="app-name">Assistive speech</h1>
         <span class="local-badge">Stays on this PC</span>
       </div>
+      <div class="topbar-actions">
+        <button id="settings-open" class="btn" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Settings</button>
+      </div>
     </header>
 
     <main class="layout">
@@ -65,6 +68,71 @@
       </section>
     </main>
   </div>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-head">
+      <h2 id="settings-title">Settings</h2>
+      <button id="settings-close" class="btn" type="button">Close</button>
+    </div>
+
+    <div class="settings-grid">
+      <section class="settings-group" aria-labelledby="voice-settings-heading">
+        <h3 id="voice-settings-heading">Voice</h3>
+        <div class="field">
+          <label for="voice-select">Windows voice</label>
+          <select id="voice-select"></select>
+          <p id="voice-help" class="hint">Only voices installed on this PC are shown.</p>
+        </div>
+        <div class="field">
+          <label for="speed">Speed <span class="field-value" id="speed-output">1.0</span></label>
+          <input id="speed" type="range" min="0.5" max="1.5" step="0.1" value="1">
+        </div>
+        <div class="field">
+          <label for="volume">Volume <span class="field-value" id="volume-output">100%</span></label>
+          <input id="volume" type="range" min="0" max="100" step="5" value="100">
+        </div>
+      </section>
+
+      <section class="settings-group" aria-labelledby="reading-settings-heading">
+        <h3 id="reading-settings-heading">Reading and contrast</h3>
+        <div class="field">
+          <label for="text-size">Text size <span class="field-value" id="text-size-output">22 px</span></label>
+          <input id="text-size" type="range" min="20" max="32" step="2" value="22">
+        </div>
+        <label class="check-row">
+          <input id="high-contrast" type="checkbox">
+          <span>High contrast</span>
+        </label>
+      </section>
+
+      <section class="settings-group" aria-labelledby="ai-settings-heading">
+        <h3 id="ai-settings-heading">AI sentence choices</h3>
+        <label class="check-row">
+          <input id="ai-enabled" type="checkbox" checked>
+          <span>Use local AI for sentence choices</span>
+        </label>
+        <div class="field">
+          <label for="ai-model">AI model</label>
+          <select id="ai-model"></select>
+          <p id="ai-model-help" class="hint">Local Ollama models only. Cloud models are hidden and refused.</p>
+        </div>
+      </section>
+
+      <section class="settings-group" aria-labelledby="press-settings-heading">
+        <h3 id="press-settings-heading">Repeated presses</h3>
+        <div class="field">
+          <label for="repeat-ignore">Ignore a second press for <span class="field-value" id="repeat-output">0.5 seconds</span></label>
+          <input id="repeat-ignore" type="range" min="0" max="2" step="0.1" value="0.5">
+          <p class="hint">Stop always works at once.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="settings-foot">
+      <p id="settings-privacy" class="privacy">Settings are saved on this PC only. Nothing you write or say is saved.</p>
+      <p id="settings-about" class="about"></p>
+    </div>
+  </dialog>
 
   <script src="../shared/constants.js"></script>
   <script src="./speech.js"></script>

@@ -183,6 +183,34 @@
       emit();
     }
 
+    function updateSettings(patch) {
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return getSnapshot();
+      const keys = [
+        'voiceURI',
+        'speed',
+        'volume',
+        'textSize',
+        'highContrast',
+        'aiEnabled',
+        'aiModel',
+        'repeatIgnoreMs'
+      ];
+      let changed = false;
+      let aiChanged = false;
+      keys.forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(patch, key) && patch[key] !== undefined) {
+          if (patch[key] !== settings[key]) {
+            settings[key] = patch[key];
+            changed = true;
+            if (key === 'aiEnabled') aiChanged = true;
+          }
+        }
+      });
+      if (aiChanged) resetAiArea();
+      if (changed) emit();
+      return getSnapshot();
+    }
+
     resetAiSlots();
 
     return {
@@ -196,7 +224,8 @@
       pressChoice,
       sayAgain,
       stop,
-      refreshVoiceAvailability
+      refreshVoiceAvailability,
+      updateSettings
     };
   }
 

@@ -69,16 +69,22 @@ test('renderer and preload contain no network APIs; only the main Ollama client 
   assert.match(ollamaJs, /ALLOWED_PATHS/);
 });
 
-test('the display name is defined only in brand.js and the publisher is The HensStuff Co', () => {
+test('the display name is Saybridge, the package is saybridge, and the publisher is The HensStuff Co', () => {
   const brand = require('../src/brand');
   assert.equal(brand.publisher, 'The HensStuff Co');
   assert.equal(brand.contact, 'devrequest@thekacklinghens.com');
-  assert.equal(brand.appName, 'Speak for me');
-  assert.match(mainJs, /app\.setAppUserModelId\('HensStuffCo\.AssistiveSpeech'\)/);
-
-  for (const file of ['src/main/main.js', 'src/renderer/index.html', 'src/renderer/app.js']) {
-    assert.equal(read(file).includes(brand.appName), false, file + ' repeats the display name');
-  }
+  assert.equal(brand.appName, 'Saybridge');
+  assert.equal(packageJson.name, 'saybridge');
+  assert.match(mainJs, /app\.setAppUserModelId\('HensStuffCo\.Saybridge'\)/);
+  assert.match(html, /<title>Saybridge<\/title>/);
+  assert.match(html, /<h1 id="app-name">Saybridge<\/h1>/);
+  assert.equal(read('src/preload/preload.js').includes("exposeInMainWorld('saybridge'"), true);
+  assert.match(read('src/renderer/app.js'), /window\.saybridge/);
+  assert.match(read('README.md'), /^# Saybridge\n/);
+  assert.match(read('README.md'), /%APPDATA%\\Saybridge\\settings\.json/);
+  assert.match(appJs, /document\.title = appInfo\.appName/);
+  assert.match(appJs, /elements\.appName\.textContent = appInfo\.appName/);
+  assert.match(appJs, /parts\.join\(' · '\)/);
 });
 
 test('startup warm-up may take 60 seconds, but sentence requests still have 15 seconds', () => {

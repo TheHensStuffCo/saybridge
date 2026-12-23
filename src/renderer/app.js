@@ -298,9 +298,9 @@
     elements.aiModel.appendChild(loading);
 
     let result = { ok: false, reason: 'unavailable' };
-    if (window.speakForMe && typeof window.speakForMe.listModels === 'function') {
+    if (window.saybridge && typeof window.saybridge.listModels === 'function') {
       try {
-        result = await window.speakForMe.listModels();
+        result = await window.saybridge.listModels();
       } catch (_error) {
         result = { ok: false, reason: 'unavailable' };
       }
@@ -345,9 +345,9 @@
 
   async function persistSettings(patch) {
     if (controller) controller.updateSettings(patch);
-    if (!window.speakForMe || typeof window.speakForMe.saveSettings !== 'function') return;
+    if (!window.saybridge || typeof window.saybridge.saveSettings !== 'function') return;
     try {
-      const saved = await window.speakForMe.saveSettings(patch);
+      const saved = await window.saybridge.saveSettings(patch);
       if (saved && controller) controller.updateSettings(saved);
     } catch (_error) {
       // Keep the in-memory settings usable if disk persistence fails.
@@ -464,8 +464,8 @@
 
   async function init() {
     try {
-      if (window.speakForMe && typeof window.speakForMe.getAppInfo === 'function') {
-        appInfo = await window.speakForMe.getAppInfo();
+      if (window.saybridge && typeof window.saybridge.getAppInfo === 'function') {
+        appInfo = await window.saybridge.getAppInfo();
       }
     } catch (_error) {
       appInfo = null;
@@ -473,8 +473,8 @@
 
     let savedSettings = null;
     try {
-      if (window.speakForMe && typeof window.speakForMe.getSettings === 'function') {
-        savedSettings = await window.speakForMe.getSettings();
+      if (window.saybridge && typeof window.saybridge.getSettings === 'function') {
+        savedSettings = await window.saybridge.getSettings();
       }
     } catch (_error) {
       savedSettings = null;
@@ -503,7 +503,7 @@
       savedSettings && typeof savedSettings === 'object' ? savedSettings : {}
     );
 
-    const bridge = window.speakForMe;
+    const bridge = window.saybridge;
     const ai = bridge && typeof bridge.suggest === 'function'
       ? {
           suggest: function (requestId, text) {

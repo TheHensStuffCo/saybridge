@@ -1,8 +1,8 @@
-# Assistive speech app
+# Saybridge
 
-A local Windows 11 desktop app for adults who know what they want to say but have trouble speaking. The person enters or presses a few words, chooses a sentence, and the PC speaks it with a local Windows voice.
+Saybridge is a local Windows 11 desktop app for adults who know what they want to say but have trouble speaking. The person enters or presses a few words, chooses a sentence, and the PC speaks it with a local Windows voice.
 
-The working title, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
 
 **Not a medical device. Do not rely on it to call for help in an emergency.**
 
@@ -45,7 +45,7 @@ Speech uses Electron's `speechSynthesis` with voices installed in Windows. Only 
 
 ## Privacy and security
 
-- Nothing the person writes or says is saved or logged. Only settings are stored, in `%APPDATA%\Speak for me\settings.json`.
+- Nothing the person writes or says is saved or logged. Only settings are stored, in `%APPDATA%\Saybridge\settings.json`.
 - No cloud, accounts, telemetry, update checks, microphone, or saved history.
 - Electron runs with context isolation, sandbox, Node off in the window, strict CSP (`connect-src 'none'`), sender checks on all IPC, denied navigation/new windows, denied permission requests, no spellchecker, and the AI origin locked to `127.0.0.1:11434` in the main process.
 

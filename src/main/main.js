@@ -36,7 +36,7 @@ app.commandLine.appendSwitch(
   'AutofillServerCommunication,MediaRouter,OptimizationHints,Translate'
 );
 app.setName(brand.appName);
-app.setAppUserModelId('HensStuffCo.AssistiveSpeech');
+app.setAppUserModelId('HensStuffCo.Saybridge');
 
 let mainWindow = null;
 let settingsStore = null;

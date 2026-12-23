@@ -145,21 +145,35 @@ test('layout CSS locks the outer window and scrolls only the workspace', () => {
   assert.match(css, /html\[data-text-size="32"\] \.word-grid/);
 });
 
-test('choice buttons stay tall with no inner scroll, the speech panel stays fixed, and small windows stay compact', () => {
-  assert.match(css, /--choice-height:\s*182px/);
-  assert.match(css, /--speech-height:\s*calc\(var\(--base\) \* 6\.6\)/);
+test('choice buttons size from a 12-word sample, stay fixed without AI scrolling, and allow only exact words and Speaking to scroll', () => {
+  assert.match(css, /--choice-height:\s*132px/);
+  assert.match(css, /--speech-height:\s*calc\(var\(--base\) \* 6\)/);
   assert.match(css, /\.choice-list\s*\{[^}]*grid-template-rows:\s*repeat\(4,\s*var\(--choice-height\)\)/s);
   assert.match(css, /\.choice-text\s*\{[^}]*overflow:\s*visible/s);
-  assert.equal(/is-scrollable/.test(css), false);
-  assert.equal(/is-scrollable/.test(appJs), false);
+  assert.match(css, /\.choice-probe\s*\{[^}]*position:\s*fixed/s);
+  assert.match(css, /\.choice\.is-scrollable\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.choice\.is-scrollable \.choice-text/s);
   assert.match(css, /\.speech-panel\s*\{[^}]*height:\s*var\(--speech-height\)/s);
   assert.match(css, /\.spoken\s*\{[^}]*overflow:\s*hidden/s);
-  assert.match(appJs, /fitChoiceText\(parts\.button, parts\.text, 28\)/);
-  assert.match(appJs, /fitTextToBox\(elements\.spokenSentence, 28\)/);
+  assert.match(css, /\.speech-panel\.is-scrollable\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(appJs, /CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine\?'/);
+  assert.match(appJs, /updateChoiceHeight\(\)/);
+  assert.match(appJs, /fitChoiceText\(parts\.button, parts\.text, 28, index === 0\)/);
+  assert.match(appJs, /fitSpokenSentence\(\)/);
+  assert.match(appJs, /panel\.classList\.add\('is-scrollable'\)/);
   assert.match(html, /class="long-heading"/);
   assert.match(html, /class="short-heading"/);
   assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.layout \.hint\s*\{[^}]*display:\s*none/s);
   assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.short-heading\s*\{[^}]*display:\s*inline/s);
+});
+
+test('full headings stay accessible and small-window Settings stays at least 64 px', () => {
+  assert.match(html, /id="quick-heading" aria-label="Quick speak"/);
+  assert.match(html, /id="composer-heading" aria-label="Your words"/);
+  assert.match(html, /id="choices-heading" aria-label="Choose a sentence"/);
+  assert.match(html, /id="speech-heading" aria-label="Speaking"/);
+  assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.topbar \.btn\s*\{[^}]*min-height:\s*64px/s);
+  assert.equal(/\.topbar \.btn\s*\{[^}]*min-height:\s*56px/s.test(css), false);
 });
 
 test('the four fixed choice positions and the 24 word buttons are present', () => {

@@ -146,6 +146,31 @@ const NEW_OWN_CASES = [
   { expect: 'KEEP', source: 'babies sleep', candidate: 'The baby sleeps.' }
 ];
 
+const FINISH_REQUIRED_CASES = [
+  { expect: 'KEEP', source: 'daughter call Sunday', candidate: 'My daughter calls on Sunday.' },
+  { expect: 'KEEP', source: 'no hospital', candidate: 'No hospital for me, please.' },
+  { expect: 'DISCARD', source: 'no hospital', candidate: 'No I want to go to the hospital.' },
+  { expect: 'DISCARD', source: 'TV Sunday', candidate: 'Turn on the TV Sunday.' }
+];
+
+const FINISH_OWN_CASES = [
+  { expect: 'KEEP', source: 'doctor Monday', candidate: 'I need the doctor on Monday.' },
+  { expect: 'KEEP', source: 'family weekend', candidate: 'I want my family on the weekend.' },
+  { expect: 'KEEP', source: 'sons Tuesday', candidate: 'I want my sons on Tuesdays.' },
+  { expect: 'KEEP', source: 'call Sunday', candidate: 'I will call on Sunday.' },
+  { expect: 'KEEP', source: 'medicine Sunday', candidate: 'I take my medicine on Sundays.' },
+  { expect: 'DISCARD', source: 'party Saturday', candidate: 'I want a party on the beach Saturday.' },
+  { expect: 'DISCARD', source: 'TV Sunday', candidate: 'Please turn the TV on tomorrow.' },
+  { expect: 'KEEP', source: 'no visitors', candidate: 'No visitors for me, please.' },
+  { expect: 'DISCARD', source: 'no doctor', candidate: 'No you need the doctor.' },
+  { expect: 'DISCARD', source: 'no', candidate: 'No we want to go.' },
+  { expect: 'DISCARD', source: 'no visitors', candidate: 'No they are visitors.' },
+  { expect: 'DISCARD', source: 'no food', candidate: 'No he wants food.' },
+  { expect: 'DISCARD', source: 'no hospital', candidate: 'No it is the hospital.' },
+  { expect: 'KEEP', source: 'no thank you', candidate: 'No thank you.' },
+  { expect: 'KEEP', source: 'no salt', candidate: 'Please, no salt.' }
+];
+
 function checkCase(item) {
   const result = validator.validateCandidates(item.source, [item.candidate]);
   const outcome = result.kept.length === 1 ? 'KEEP' : 'DISCARD';
@@ -172,6 +197,14 @@ test('23 new required audit examples are classified correctly', () => {
 
 test('53 new made-up cases cover all six new checks without special cases', () => {
   for (const item of NEW_OWN_CASES) checkCase(item);
+});
+
+test('4 finishing audit examples for added on and no plus a person word are classified correctly', () => {
+  for (const item of FINISH_REQUIRED_CASES) checkCase(item);
+});
+
+test('15 finishing made-up cases cover the day/weekend on exception and no plus a person word', () => {
+  for (const item of FINISH_OWN_CASES) checkCase(item);
 });
 
 test('each discard rule produces its own reason code', () => {

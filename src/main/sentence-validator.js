@@ -45,7 +45,6 @@ const REQUIRED_AUX_WORDS = new Set([
   'did', 'was', 'were', 'will', 'can', 'could', 'should', 'must'
 ]);
 const EXACT_ONLY_WORDS = new Set([
-  ...RESTRICTED_ADDED_DIRECTIONS,
   ...QUESTION_WORDS,
   ...REQUIRED_GROUP_A,
   ...KEEP_ONLY_GROUP_B
@@ -69,6 +68,11 @@ const SMALL_NEGATIVE_GAP_WORDS = new Set([
 const NEGATIVE_WORDS = new Set([
   'no', 'not', 'never', 'without', 'none', 'nothing', 'nobody', 'nowhere',
   'neither', 'nor', 'nope', 'nay'
+]);
+
+const NO_SUBJECT_PRONOUNS = new Set(['i', 'you', 'he', 'she', 'we', 'they', 'it']);
+const DAY_NAMES = new Set([
+  'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
 ]);
 
 const PEOPLE_GROUPS = Object.freeze({
@@ -618,6 +622,25 @@ function commaAwareTokens(text) {
   return tokens;
 }
 
+function isAllowedAddedOn(tokens, index) {
+  const next = tokens[index + 1];
+  if (!next) return false;
+  if (DAY_NAMES.has(next)) return true;
+  if (next.endsWith('s') && DAY_NAMES.has(next.slice(0, -1))) return true;
+  if (next === 'weekend' || next === 'weekends') return true;
+  return next === 'the' && tokens[index + 2] === 'weekend';
+}
+
+function hasNoSubjectPronoun(candidateText, reasons) {
+  const tokens = commaAwareTokens(candidateText);
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    if (tokens[i] === 'no' && NO_SUBJECT_PRONOUNS.has(tokens[i + 1])) {
+      collectReason(reasons, 'no_pronoun', 'no is followed directly by a person word');
+      return;
+    }
+  }
+}
+
 function hasBadNegativeGap(rawText, candidateText, sourceMainWords, reasons) {
   const allowedThankYou = /^\s*no\s*,\s*thank\s+you\s*[.!?]?\s*$/i.test(rawText);
   if (allowedThankYou) return;
@@ -804,17 +827,21 @@ function validateCandidates(sourceText, rawCandidates) {
         message: 'changes or swaps a direction or time word'
       });
     }
-    for (const word of RESTRICTED_ADDED_DIRECTIONS) {
-      if (!sourceTokens.includes(word) && candidateTokens.includes(word)) {
-        reasons.push({
-          code: 'added_direction',
-          message: 'adds a direction or time word the person did not enter'
-        });
-        break;
-      }
+    const directionTokens = commaAwareTokens(text);
+    for (let i = 0; i < directionTokens.length; i += 1) {
+      const word = directionTokens[i];
+      if (!RESTRICTED_ADDED_DIRECTIONS.has(word)) continue;
+      if (sourceTokens.includes(word)) continue;
+      if (word === 'on' && isAllowedAddedOn(directionTokens, i)) continue;
+      reasons.push({
+        code: 'added_direction',
+        message: 'adds a direction or time word the person did not enter'
+      });
+      break;
     }
 
     hasBadNegativeGap(raw, text, requiredWords, reasons);
+    hasNoSubjectPronoun(text, reasons);
     exactOnlyWordChanged(candidateTokens, sourceTokens, reasons);
     requiredAuxChanged(candidateTokens, sourceTokens, reasons);
 

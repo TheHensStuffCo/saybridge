@@ -16,6 +16,7 @@
     choiceList: document.getElementById('choice-list'),
     aiNotice: document.getElementById('ai-notice'),
     spokenSentence: document.getElementById('spoken-sentence'),
+    speechPanel: document.querySelector('.speech-panel'),
     voiceNotice: document.getElementById('voice-notice'),
     stop: document.getElementById('stop'),
     again: document.getElementById('again'),
@@ -46,6 +47,8 @@
   let unsubscribeAiStatus = null;
   let modelRequestSerial = 0;
   const choiceElements = [];
+  const CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine?';
+  let choiceProbe = null;
 
   function createButton(label, className, onClick) {
     const button = document.createElement('button');
@@ -54,21 +57,6 @@
     button.textContent = label;
     button.addEventListener('click', onClick);
     return button;
-  }
-
-  function fitTextToBox(element, minPixels) {
-    if (!element) return;
-    element.style.fontSize = '';
-    let size = parseFloat(window.getComputedStyle(element).fontSize);
-    if (!Number.isFinite(size)) return;
-    if (size < minPixels) {
-      element.style.fontSize = minPixels + 'px';
-      size = minPixels;
-    }
-    while (element.scrollHeight > element.clientHeight + 1 && size > minPixels) {
-      size = Math.max(minPixels, size - 1);
-      element.style.fontSize = size + 'px';
-    }
   }
 
   function choiceTextFits(button, text) {
@@ -80,10 +68,11 @@
     return textRect.top >= top - 1 && textRect.bottom <= bottom + 1;
   }
 
-  function fitChoiceText(button, text, minPixels) {
+  function fitChoiceText(button, text, minPixels, allowScroll) {
+    button.classList.remove('is-scrollable');
     text.style.fontSize = '';
     let size = parseFloat(window.getComputedStyle(text).fontSize);
-    if (!Number.isFinite(size)) return;
+    if (!Number.isFinite(size)) return false;
     if (size < minPixels) {
       text.style.fontSize = minPixels + 'px';
       size = minPixels;
@@ -92,13 +81,48 @@
       size = Math.max(minPixels, size - 1);
       text.style.fontSize = size + 'px';
     }
+    const fits = choiceTextFits(button, text);
+    if (allowScroll && !fits) button.classList.add('is-scrollable');
+    return fits;
+  }
+
+  function updateChoiceHeight() {
+    if (!choiceProbe || !elements.choiceList) return;
+    const width = elements.choiceList.getBoundingClientRect().width;
+    if (!width) return;
+    choiceProbe.root.style.width = width + 'px';
+    const height = Math.ceil(choiceProbe.root.getBoundingClientRect().height) + 4;
+    document.documentElement.style.setProperty('--choice-height', Math.max(88, height) + 'px');
+  }
+
+  function fitSpokenSentence() {
+    const panel = elements.speechPanel;
+    const element = elements.spokenSentence;
+    if (!panel || !element) return;
+    panel.classList.remove('is-scrollable');
+    element.style.fontSize = '';
+    let size = parseFloat(window.getComputedStyle(element).fontSize);
+    if (!Number.isFinite(size)) return;
+    if (size < 28) {
+      element.style.fontSize = '28px';
+      size = 28;
+    }
+    while (element.scrollHeight > element.clientHeight + 1 && size > 28) {
+      size = Math.max(28, size - 1);
+      element.style.fontSize = size + 'px';
+    }
+    if (element.scrollHeight > element.clientHeight + 1) {
+      panel.classList.add('is-scrollable');
+    }
   }
 
   function fitAllText() {
-    choiceElements.forEach(function (parts) {
-      fitChoiceText(parts.button, parts.text, 28);
+    updateChoiceHeight();
+    updateChoiceHeight();
+    choiceElements.forEach(function (parts, index) {
+      fitChoiceText(parts.button, parts.text, 28, index === 0);
     });
-    fitTextToBox(elements.spokenSentence, 28);
+    fitSpokenSentence();
   }
 
   function formatSeconds(milliseconds) {
@@ -125,7 +149,6 @@
       if (!parts) return;
       parts.label.textContent = choice.label;
       parts.text.textContent = choice.text;
-      fitChoiceText(parts.button, parts.text, 28);
       parts.button.dataset.state = choice.state;
       parts.button.disabled = choice.state !== 'ready';
       const ariaLabel =
@@ -138,9 +161,9 @@
     elements.aiNotice.textContent = state.aiNotice;
     elements.spokenSentence.textContent = state.spokenText || 'Nothing yet';
     elements.spokenSentence.dataset.empty = state.spokenText ? 'false' : 'true';
-    fitTextToBox(elements.spokenSentence, 28);
     elements.voiceNotice.textContent = state.voiceNotice;
     elements.again.disabled = !state.canSayAgain;
+    fitAllText();
 
     setControlValue(elements.speed, settings.speed);
     elements.speedOutput.textContent = Number(settings.speed).toFixed(1);
@@ -191,6 +214,20 @@
       elements.choiceList.appendChild(button);
       choiceElements.push({ button: button, label: label, text: text });
     }
+
+    const probe = document.createElement('div');
+    probe.className = 'choice choice-probe';
+    probe.setAttribute('aria-hidden', 'true');
+    const probeLabel = document.createElement('span');
+    probeLabel.className = 'choice-label';
+    probeLabel.textContent = 'My exact words';
+    const probeText = document.createElement('span');
+    probeText.className = 'choice-text';
+    probeText.textContent = CHOICE_SAMPLE_TEXT;
+    probe.appendChild(probeLabel);
+    probe.appendChild(probeText);
+    document.body.appendChild(probe);
+    choiceProbe = { root: probe, text: probeText };
   }
 
   function populateVoiceSelect() {

@@ -23,7 +23,7 @@
     <main class="layout">
       <section class="panel quick-panel" aria-labelledby="quick-heading">
         <div class="section-head">
-          <h2 id="quick-heading"><span class="long-heading">Quick speak</span><span class="short-heading" aria-hidden="true">Quick</span></h2>
+          <h2 id="quick-heading" aria-label="Quick speak"><span class="long-heading">Quick speak</span><span class="short-heading" aria-hidden="true">Quick</span></h2>
           <p class="hint">One press speaks.</p>
         </div>
         <div id="quick-buttons" class="quick-grid"></div>
@@ -32,7 +32,7 @@
       <div class="workspace">
         <section class="panel composer" aria-labelledby="composer-heading">
           <div class="section-head">
-            <h2 id="composer-heading"><span class="long-heading">Your words</span><span class="short-heading" aria-hidden="true">Words</span></h2>
+            <h2 id="composer-heading" aria-label="Your words"><span class="long-heading">Your words</span><span class="short-heading" aria-hidden="true">Words</span></h2>
             <p class="hint">Press words or type. Enter does not speak.</p>
           </div>
           <label class="sr-only" for="words-input">Words to say</label>
@@ -48,7 +48,7 @@
 
         <section class="panel choices" aria-labelledby="choices-heading">
           <div class="section-head">
-            <h2 id="choices-heading"><span class="long-heading">Choose a sentence</span><span class="short-heading" aria-hidden="true">Choices</span></h2>
+            <h2 id="choices-heading" aria-label="Choose a sentence"><span class="long-heading">Choose a sentence</span><span class="short-heading" aria-hidden="true">Choices</span></h2>
             <p class="hint">Press one to speak.</p>
           </div>
           <div id="choice-list" class="choice-list"></div>
@@ -58,7 +58,7 @@
 
       <section class="speech-panel" aria-labelledby="speech-heading">
         <div class="speech-copy">
-          <h2 id="speech-heading">Speaking</h2>
+          <h2 id="speech-heading" aria-label="Speaking">Speaking</h2>
           <p id="spoken-sentence" class="spoken" data-empty="true">Nothing yet</p>
           <p id="voice-notice" class="voice-notice" role="status" aria-live="polite"></p>
         </div>

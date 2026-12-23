@@ -13,17 +13,16 @@ const STOPWORDS = new Set([
   'he', 'him', 'his', 'himself', 'she', 'her', 'hers', 'herself',
   'it', 'its', 'itself', 'we', 'us', 'our', 'ours', 'ourselves',
   'they', 'them', 'their', 'theirs', 'themselves',
-  'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
-  'do', 'does', 'did', 'have', 'has', 'had', 'having',
-  'will', 'would', 'shall', 'should', 'can', 'could', 'may', 'might', 'must',
+  'am', 'is', 'are', 'be', 'been', 'being',
+  'do', 'does', 'have', 'has', 'had', 'having',
+  'would', 'shall', 'may', 'might',
   'of', 'at', 'for', 'by', 'about', 'into', 'onto',
-  'between', 'through', 'during', 'above', 'below',
-  'around', 'against', 'among', 'within',
-  'and', 'or', 'but', 'so', 'because', 'if', 'than', 'then', 'as',
-  'that', 'this', 'these', 'those', 'there', 'here', 'when', 'while',
-  'who', 'whom', 'whose', 'which', 'what', 'where', 'why', 'how',
+  'between', 'during', 'against', 'among', 'within',
+  'and', 'so', 'then', 'as',
+  'these', 'those', 'while',
+  'whom', 'whose', 'which',
   'please', 'just', 'very', 'really', 'quite', 'also', 'too',
-  'some', 'any', 'all', 'each', 'every', 'both', 'either', 'someone', 'somebody', 'anyone', 'everyone'
+  'some', 'any', 'either', 'someone', 'somebody', 'anyone', 'everyone'
 ]);
 
 // These are normally small words, but the person's direction or timing must never be lost or swapped.
@@ -31,6 +30,40 @@ const DIRECTION_TIME_WORDS = new Set([
   'on', 'off', 'up', 'down', 'in', 'out',
   'before', 'after', 'over', 'under',
   'with', 'from', 'to'
+]);
+
+const RESTRICTED_ADDED_DIRECTIONS = new Set([
+  'on', 'off', 'up', 'down', 'before', 'after', 'over', 'under'
+]);
+
+const QUESTION_WORDS = new Set(['what', 'where', 'when', 'who', 'why', 'how']);
+const REQUIRED_GROUP_A = new Set(['all', 'both', 'each', 'every', 'or', 'if', 'because']);
+const KEEP_ONLY_GROUP_B = new Set([
+  'here', 'there', 'this', 'that', 'but', 'above', 'below', 'through', 'around'
+]);
+const REQUIRED_AUX_WORDS = new Set([
+  'did', 'was', 'were', 'will', 'can', 'could', 'should', 'must'
+]);
+const EXACT_ONLY_WORDS = new Set([
+  ...RESTRICTED_ADDED_DIRECTIONS,
+  ...QUESTION_WORDS,
+  ...REQUIRED_GROUP_A,
+  ...KEEP_ONLY_GROUP_B
+]);
+
+// Only these helpers (plus small words and people words) may sit between a negative and its word.
+const NEGATIVE_GAP_HELPERS = Object.freeze([
+  'want', 'need', 'like', 'go', 'have', 'take', 'get', 'feel',
+  'going', 'taking', 'getting', 'having', 'feeling', 'wanted', 'needed', 'liked',
+  'went', 'gone', 'took', 'taken', 'got', 'gotten', 'has', 'had', 'felt'
+]);
+const SMALL_NEGATIVE_GAP_WORDS = new Set([
+  ...STOPWORDS,
+  ...DIRECTION_TIME_WORDS,
+  ...QUESTION_WORDS,
+  ...REQUIRED_GROUP_A,
+  ...KEEP_ONLY_GROUP_B,
+  ...REQUIRED_AUX_WORDS
 ]);
 
 const NEGATIVE_WORDS = new Set([
@@ -169,6 +202,29 @@ const EXTRA_NUMBERS = Object.freeze({
 });
 
 const NUMBER_SCALE_WORDS = new Set(['hundred', 'thousand', 'million']);
+
+// The two past forms of common irregular verbs may stand for each other, never for the present.
+const IRREGULAR_PAST_PAIRS = Object.freeze([
+  ['took', 'taken'], ['ate', 'eaten'], ['went', 'gone'], ['saw', 'seen'],
+  ['gave', 'given'], ['wrote', 'written'], ['spoke', 'spoken'], ['broke', 'broken'],
+  ['chose', 'chosen'], ['drove', 'driven'], ['rode', 'ridden'], ['flew', 'flown'],
+  ['grew', 'grown'], ['knew', 'known'], ['threw', 'thrown'], ['drew', 'drawn'],
+  ['fell', 'fallen'], ['forgot', 'forgotten'], ['froze', 'frozen'], ['woke', 'woken'],
+  ['stole', 'stolen'], ['hid', 'hidden'], ['bit', 'bitten'], ['began', 'begun'],
+  ['drank', 'drunk'], ['sang', 'sung'], ['swam', 'swum'], ['rang', 'rung'],
+  ['shrank', 'shrunk'], ['sank', 'sunk'], ['wore', 'worn'], ['tore', 'torn'],
+  ['bore', 'borne'], ['blew', 'blown'], ['did', 'done'], ['lay', 'lain']
+]);
+const IRREGULAR_PAST_MAP = new Map();
+const IRREGULAR_PAST_FORMS = new Set();
+for (const [first, second] of IRREGULAR_PAST_PAIRS) {
+  if (!IRREGULAR_PAST_MAP.has(first)) IRREGULAR_PAST_MAP.set(first, new Set());
+  if (!IRREGULAR_PAST_MAP.has(second)) IRREGULAR_PAST_MAP.set(second, new Set());
+  IRREGULAR_PAST_MAP.get(first).add(second);
+  IRREGULAR_PAST_MAP.get(second).add(first);
+  IRREGULAR_PAST_FORMS.add(first);
+  IRREGULAR_PAST_FORMS.add(second);
+}
 
 function getRealWords() {
   if (!realWordSet) {
@@ -460,12 +516,14 @@ function directForms(word) {
 
   add(word + 's');
   if (/(s|x|z|ch|sh)$/.test(word)) add(word + 'es');
+  if (/[^aeiou]y$/.test(word)) add(word.slice(0, -1) + 'ies');
 
   if (word.endsWith('e')) {
     add(word + 'd');
   } else {
     add(word + 'ed');
     if (isCVC(word)) add(word + word.slice(-1) + 'ed');
+    if (/[^aeiou]y$/.test(word)) add(word.slice(0, -1) + 'ied');
   }
 
   if (word.endsWith('e') && !word.endsWith('ee')) {
@@ -504,6 +562,7 @@ function editDistanceAtMostOne(a, b) {
 
 function wordMatches(required, candidate) {
   if (required === candidate) return true;
+  if (IRREGULAR_PAST_MAP.has(required) && IRREGULAR_PAST_MAP.get(required).has(candidate)) return true;
   if (directForms(required).has(candidate)) return true;
   if (directForms(candidate).has(required)) return true;
 
@@ -516,6 +575,98 @@ function wordMatches(required, candidate) {
     if (editDistanceAtMostOne(required, form)) return true;
   }
   return false;
+}
+
+function countWord(tokens, word) {
+  return tokens.filter((token) => token === word).length;
+}
+
+function countCandidateForms(tokens, requiredWords, required) {
+  return tokens.filter((token) => wordMatches(required, token)).length;
+}
+
+function exactSourceWordCounts(sourceTokens, sourceMainWords) {
+  return sourceMainWords.map((word) => ({
+    word,
+    exact: countWord(sourceTokens, word),
+    forms: countCandidateForms(sourceTokens, sourceMainWords, word)
+  }));
+}
+
+function collectReason(reasons, code, message) {
+  if (!reasons.some((item) => item.code === code)) reasons.push({ code, message });
+}
+
+function negativeGapAllowed(token, sourceMainWords) {
+  if (SMALL_NEGATIVE_GAP_WORDS.has(token)) return true;
+  if (Object.prototype.hasOwnProperty.call(PEOPLE_GROUPS, token)) return true;
+  if (NEGATIVE_WORDS.has(token)) return true;
+  if (NEGATIVE_GAP_HELPERS.some((helper) => wordMatches(helper, token))) return true;
+  return sourceMainWords.some((required) => wordMatches(required, token));
+}
+
+function commaAwareTokens(text) {
+  const parts = text.match(/[A-Za-z]+(?:['\u2019][A-Za-z]+)?|,/g) || [];
+  const tokens = [];
+  for (const part of parts) {
+    if (part === ',') {
+      tokens.push(',');
+      continue;
+    }
+    for (const expanded of expandTokens(tokenize(part))) tokens.push(expanded);
+  }
+  return tokens;
+}
+
+function hasBadNegativeGap(rawText, candidateText, sourceMainWords, reasons) {
+  const allowedThankYou = /^\s*no\s*,\s*thank\s+you\s*[.!?]?\s*$/i.test(rawText);
+  if (allowedThankYou) return;
+  const tokens = commaAwareTokens(candidateText);
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!NEGATIVE_WORDS.has(tokens[i])) continue;
+    for (let j = i + 1; j < tokens.length; j += 1) {
+      const token = tokens[j];
+      if (token === ',') {
+        collectReason(reasons, 'negative_gap', 'a comma splits a negative from its word');
+        return;
+      }
+      if (NEGATIVE_WORDS.has(token)) break;
+      if (sourceMainWords.some((required) => wordMatches(required, token))) break;
+      if (!negativeGapAllowed(token, sourceMainWords)) {
+        collectReason(reasons, 'negative_gap', 'a word comes between a negative and its word');
+        return;
+      }
+    }
+  }
+}
+
+function exactOnlyWordChanged(candidateTokens, sourceTokens, reasons) {
+  for (const word of EXACT_ONLY_WORDS) {
+    const sourceCount = countWord(sourceTokens, word);
+    const required = sourceCount > 0;
+    const count = countWord(candidateTokens, word);
+    if (required && count === 0) {
+      collectReason(reasons, 'required_word', 'a word the person entered was left out');
+      return;
+    }
+    if (!required && count > 0) {
+      collectReason(reasons, 'added_word', 'a word the person did not enter was added');
+      return;
+    }
+    if (required && sourceCount === 1 && count > 1) {
+      collectReason(reasons, 'added_word', 'a word the person entered once was repeated');
+      return;
+    }
+  }
+}
+
+function requiredAuxChanged(candidateTokens, sourceTokens, reasons) {
+  for (const word of REQUIRED_AUX_WORDS) {
+    if (sourceTokens.includes(word) && !candidateTokens.includes(word)) {
+      collectReason(reasons, 'required_auxiliary', 'a helping word the person entered was left out');
+      return;
+    }
+  }
 }
 
 function hasPlainStructure(text) {
@@ -554,6 +705,8 @@ function addedMainWords(text, sourceMainWords) {
     if (NEGATIVE_WORDS.has(token)) continue;
     if (isNumberToken(token)) continue;
     if (DIRECTION_TIME_WORDS.has(token)) continue;
+    if (REQUIRED_AUX_WORDS.has(token)) continue;
+    if (EXACT_ONLY_WORDS.has(token)) continue;
     if (Object.prototype.hasOwnProperty.call(PEOPLE_GROUPS, token)) continue;
     if (sourceMainWords.some((required) => wordMatches(required, token))) continue;
     if (HELPER_WORDS.some((helper) => wordMatches(helper, token))) continue;
@@ -565,6 +718,7 @@ function addedMainWords(text, sourceMainWords) {
 function validateCandidates(sourceText, rawCandidates) {
   const source = typeof sourceText === 'string' ? sourceText.trim() : '';
   const requiredWords = mainWords(source);
+  const sourceTokens = expandTokens(tokenize(source));
   const sourceNegativeCount = negativeCount(source);
   const sourceAnchors = negativeAnchors(source, requiredWords);
   const sourcePeople = peopleSequence(source);
@@ -649,6 +803,48 @@ function validateCandidates(sourceText, rawCandidates) {
         code: 'direction_changed',
         message: 'changes or swaps a direction or time word'
       });
+    }
+    for (const word of RESTRICTED_ADDED_DIRECTIONS) {
+      if (!sourceTokens.includes(word) && candidateTokens.includes(word)) {
+        reasons.push({
+          code: 'added_direction',
+          message: 'adds a direction or time word the person did not enter'
+        });
+        break;
+      }
+    }
+
+    hasBadNegativeGap(raw, text, requiredWords, reasons);
+    exactOnlyWordChanged(candidateTokens, sourceTokens, reasons);
+    requiredAuxChanged(candidateTokens, sourceTokens, reasons);
+
+    if (requiredWords.some((word) => REQUIRED_GROUP_A.has(word))) {
+      const allCounts = exactSourceWordCounts(sourceTokens, requiredWords);
+      for (const word of REQUIRED_GROUP_A) {
+        if (!requiredWords.includes(word)) continue;
+        const info = allCounts.find((item) => item.word === word);
+        const candidateCount = countWord(candidateTokens, word);
+        if (!info || (info.exact === info.forms && candidateCount !== info.exact)) {
+          reasons.push({
+            code: 'quantifier_changed',
+            message: 'adds, loses, or changes an all, both, each, every, or, if, or because word'
+          });
+          break;
+        }
+      }
+    }
+    if (requiredWords.includes('all')) {
+      const allCounts = exactSourceWordCounts(sourceTokens, requiredWords);
+      const allOk = allCounts.every((item) => {
+        const candidateCount = countCandidateForms(candidateTokens, requiredWords, item.word);
+        return candidateCount > 0 && candidateCount <= item.forms;
+      });
+      if (!allOk) {
+        reasons.push({
+          code: 'all_changed_to_some',
+          message: 'all or every became some without saying how many'
+        });
+      }
     }
 
     const candidatePeople = peopleSequence(text);

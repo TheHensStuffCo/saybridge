@@ -161,7 +161,7 @@ test('invalid /api/chat schema falls back to /api/generate and future requests u
         response: JSON.stringify({
           sentences: [
             'I need a blue cup.',
-            'My blue cup is here.',
+            'I want my blue cup.',
             'Can you bring my blue cup?'
           ]
         })

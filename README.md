@@ -39,7 +39,7 @@ Speech uses Electron's `speechSynthesis` with voices installed in Windows. Only 
 - Startup warm-up may wait up to 60 seconds. A sentence request stops after 15 seconds and shows: “No suggestions. You can still use your own words.”
 - Requests ask Ollama to disable thinking and return schema-shaped JSON. Every reply is checked; if `/api/chat` ignores the schema, the client switches to `/api/generate` and still checks the reply.
 - `keep_alive` is 60 minutes for warm-up and suggestion requests. The main process asks Ollama to unload the model when the app quits.
-- Each suggestion is checked in ordinary code. It is discarded if it adds or loses a negative or moves what the negative applies to; changes a number, its order, or the main word after it; drops a main or direction/time word; drops or reorders people (with “thank you” not counting as “you”); adds a main word outside the fixed helper list; changes a word ending outside direct -s/-es/-ed/-ing, doubled letters, or dropped final e; repeats another choice; is over 12 words; or is not one plain sentence.
+- Each suggestion is checked in ordinary code. It is discarded if it adds or loses a negative or moves what the negative applies to; puts a comma or more than small words, people words, or the allowed want/need/like/go/have/take/get/feel helpers between a negative and its word (except in “No, thank you.”); adds on, off, up, down, before, after, over, or under that the person did not enter; adds or loses a question word, or adds or loses all, both, each, every, or, if, or because; adds or loses here, there, this, that, but, above, below, through, or around; drops an entered did, was, were, will, can, could, should, or must; changes a number, its order, or the main word after it; drops a main or direction/time word; drops or reorders people (with “thank you” not counting as “you”); adds a main word outside the fixed helper list; turns all or every into some; changes a word ending outside direct -s/-es/-ed/-ing, -y to -ies/-ied, doubled letters, or dropped final e, or turns a past form into a present one; repeats another choice; is over 12 words; or is not one plain sentence.
 - Missing apostrophes such as `cant`, `im`, `ive`, `id`, `youre`, and `thats` are understood. `ill` and `well` are left as ordinary words.
 - The AI text is rendered as plain text with `textContent`, never as HTML.
 
@@ -56,7 +56,7 @@ npm test
 npm run check:model
 ```
 
-`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers all 20 required sentence examples plus 35 more, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, and layout structure.
+`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers the 20 earlier required sentence examples, the 23 new required examples, and 88 additional made-up examples, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, and layout structure.
 
 `npm run check:model` sends the 12 supplied phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
 
@@ -73,5 +73,6 @@ Downloaded on 2026-12-23. The list is from the `dwyl/english-words` project and 
 - No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, installer, or control of other apps.
 - Speech depends on voices installed in Windows. The app does not install voices.
 - AI suggestions are best-effort local rewrites and are only offered after the ordinary-code checks pass. The person's exact words are always first and always available without AI.
+- The checks cannot catch every change of meaning, such as who did what to whom. Read a sentence before choosing it.
 - A forced process kill cannot send the unload request; normal closing does.
 - This version is local-only and is not published or packaged.

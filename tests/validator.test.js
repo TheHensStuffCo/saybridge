@@ -65,6 +65,87 @@ const OWN_CASES = [
   { expect: 'DISCARD', source: 'cup empty', candidate: 'My cup is empty and I would like some water please right now.' }
 ];
 
+const NEW_AUDIT_CASES = [
+  { expect: 'DISCARD', source: 'no hospital', candidate: 'No, I want to go to the hospital.' },
+  { expect: 'DISCARD', source: 'not hungry', candidate: 'No, I am hungry.' },
+  { expect: 'DISCARD', source: 'not hungry', candidate: 'I do not know if I am hungry.' },
+  { expect: 'DISCARD', source: 'no doctor', candidate: 'I need no help, get the doctor.' },
+  { expect: 'DISCARD', source: 'medicine food', candidate: 'I take my medicine before food.' },
+  { expect: 'DISCARD', source: 'medicine food', candidate: 'I take my medicine after food.' },
+  { expect: 'DISCARD', source: 'TV', candidate: 'Please turn the TV off.' },
+  { expect: 'DISCARD', source: 'when doctor', candidate: 'Where is the doctor?' },
+  { expect: 'DISCARD', source: 'who doctor', candidate: 'When is the doctor?' },
+  { expect: 'DISCARD', source: 'all pills', candidate: 'I took some pills.' },
+  { expect: 'DISCARD', source: 'did eat', candidate: 'I will eat.' },
+  { expect: 'DISCARD', source: 'pills every day', candidate: 'I take my pills any day.' },
+  { expect: 'DISCARD', source: 'pain here', candidate: 'I have pain there.' },
+  { expect: 'KEEP', source: 'no hospital', candidate: 'No hospital for me, please.' },
+  { expect: 'KEEP', source: 'no salt soup', candidate: 'I do not want any salt in my soup.' },
+  { expect: 'KEEP', source: 'no', candidate: 'No, thank you.' },
+  { expect: 'KEEP', source: 'no thank you', candidate: 'No, thank you.' },
+  { expect: 'KEEP', source: 'tired home', candidate: 'I am tired and want to go home.' },
+  { expect: 'KEEP', source: 'wife come when', candidate: 'When will my wife come?' },
+  { expect: 'KEEP', source: 'TV off', candidate: 'Please turn the TV off.' },
+  { expect: 'KEEP', source: 'medicine after food', candidate: 'I take my medicine after food.' },
+  { expect: 'KEEP', source: 'medicine already took', candidate: 'I have already taken my medicine.' },
+  { expect: 'KEEP', source: 'babies crying', candidate: 'The baby is crying.' }
+];
+
+const NEW_OWN_CASES = [
+  { expect: 'DISCARD', source: 'pain here', candidate: 'I have pain over there.' },
+  { expect: 'DISCARD', source: 'not tired', candidate: 'I am not very tired, but I want to sleep.' },
+  { expect: 'KEEP', source: 'not now', candidate: 'Not now, thank you.' },
+  { expect: 'DISCARD', source: 'no', candidate: 'No, I want water.' },
+  { expect: 'DISCARD', source: 'medicine before food', candidate: 'I take my medicine after food.' },
+  { expect: 'DISCARD', source: 'TV off', candidate: 'Please turn the TV up.' },
+  { expect: 'DISCARD', source: 'lights on', candidate: 'Please turn the lights on and off.' },
+  { expect: 'KEEP', source: 'lights on', candidate: 'Please turn the lights on.' },
+  { expect: 'KEEP', source: 'doctor when', candidate: 'When is the doctor?' },
+  { expect: 'KEEP', source: 'who called', candidate: 'Who called?' },
+  { expect: 'DISCARD', source: 'doctor here', candidate: 'Where is the doctor?' },
+  { expect: 'DISCARD', source: 'when doctor', candidate: 'When is the doctor here?' },
+  { expect: 'KEEP', source: 'why crying', candidate: 'Why are you crying?' },
+  { expect: 'DISCARD', source: 'crying', candidate: 'Why are you crying?' },
+  { expect: 'KEEP', source: 'how medicine', candidate: 'How do I take my medicine?' },
+  { expect: 'KEEP', source: 'all pills', candidate: 'I take all my pills.' },
+  { expect: 'DISCARD', source: 'all pills', candidate: 'I take every pill.' },
+  { expect: 'KEEP', source: 'both sons here', candidate: 'Both of my sons are here.' },
+  { expect: 'DISCARD', source: 'each pill', candidate: 'I take every pill.' },
+  { expect: 'KEEP', source: 'tea or coffee', candidate: 'Would you like tea or coffee?' },
+  { expect: 'DISCARD', source: 'tea or coffee', candidate: 'Would you like tea and coffee?' },
+  { expect: 'KEEP', source: 'tired because walking', candidate: 'I am tired because I was walking.' },
+  { expect: 'DISCARD', source: 'if rain stay', candidate: 'I stay because it rains.' },
+  { expect: 'KEEP', source: 'if rain stay', candidate: 'If it rains, I will stay.' },
+  { expect: 'KEEP', source: 'book this', candidate: 'This is my book.' },
+  { expect: 'DISCARD', source: 'book there', candidate: 'Put the book here.' },
+  { expect: 'KEEP', source: 'tired but happy', candidate: 'I am tired but happy.' },
+  { expect: 'DISCARD', source: 'tired but happy', candidate: 'I am tired and happy.' },
+  { expect: 'KEEP', source: 'chair above table', candidate: 'The chair is above the table.' },
+  { expect: 'DISCARD', source: 'chair above table', candidate: 'The chair is below the table.' },
+  { expect: 'KEEP', source: 'walk through park', candidate: 'I want to walk through the park.' },
+  { expect: 'DISCARD', source: 'walk around park', candidate: 'I walk through the park.' },
+  { expect: 'KEEP', source: 'children around table', candidate: 'The children are around the table.' },
+  { expect: 'KEEP', source: 'did eat', candidate: 'Did you eat?' },
+  { expect: 'DISCARD', source: 'did eat', candidate: 'I ate.' },
+  { expect: 'DISCARD', source: 'was tired', candidate: 'I am tired.' },
+  { expect: 'KEEP', source: 'was tired', candidate: 'I was tired.' },
+  { expect: 'DISCARD', source: 'were late', candidate: 'You are late.' },
+  { expect: 'KEEP', source: 'will call', candidate: 'I will call you.' },
+  { expect: 'DISCARD', source: 'will call', candidate: 'I call you tomorrow.' },
+  { expect: 'KEEP', source: 'can swim', candidate: 'Can you swim?' },
+  { expect: 'DISCARD', source: 'could walk', candidate: 'I can walk.' },
+  { expect: 'KEEP', source: 'should rest', candidate: 'You should rest.' },
+  { expect: 'KEEP', source: 'must go', candidate: 'Must I go?' },
+  { expect: 'DISCARD', source: 'must go', candidate: 'I should go.' },
+  { expect: 'KEEP', source: 'already ate', candidate: 'I have already eaten.' },
+  { expect: 'KEEP', source: 'already eaten', candidate: 'I already ate.' },
+  { expect: 'KEEP', source: 'went home', candidate: 'I have gone home.' },
+  { expect: 'DISCARD', source: 'ate lunch', candidate: 'I eat lunch.' },
+  { expect: 'DISCARD', source: 'took pills', candidate: 'I take pills.' },
+  { expect: 'KEEP', source: 'baby crying', candidate: 'The babies are crying.' },
+  { expect: 'KEEP', source: 'babies sleep', candidate: 'The baby sleeps.' }
+];
+
 function checkCase(item) {
   const result = validator.validateCandidates(item.source, [item.candidate]);
   const outcome = result.kept.length === 1 ? 'KEEP' : 'DISCARD';
@@ -83,6 +164,14 @@ test('all 20 required audit examples are classified correctly', () => {
 
 test('35 additional made-up cases cover the same rules without special cases', () => {
   for (const item of OWN_CASES) checkCase(item);
+});
+
+test('23 new required audit examples are classified correctly', () => {
+  for (const item of NEW_AUDIT_CASES) checkCase(item);
+});
+
+test('53 new made-up cases cover all six new checks without special cases', () => {
+  for (const item of NEW_OWN_CASES) checkCase(item);
 });
 
 test('each discard rule produces its own reason code', () => {

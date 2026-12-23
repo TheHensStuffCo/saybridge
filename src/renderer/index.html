@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-text-size="22" data-contrast="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
+  <title>Assistive speech</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="app-name">Assistive speech</h1>
+        <span class="local-badge">Stays on this PC</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel quick-panel" aria-labelledby="quick-heading">
+        <div class="section-head">
+          <h2 id="quick-heading">Quick speak</h2>
+          <p class="hint">One press speaks.</p>
+        </div>
+        <div id="quick-buttons" class="quick-grid"></div>
+      </section>
+
+      <div class="workspace">
+        <section class="panel composer" aria-labelledby="composer-heading">
+          <div class="section-head">
+            <h2 id="composer-heading">Your words</h2>
+            <p class="hint">Press words or type. Enter does not speak.</p>
+          </div>
+          <label class="sr-only" for="words-input">Words to say</label>
+          <textarea id="words-input" class="words-input" rows="2" placeholder="For example: water cold please" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="words-help"></textarea>
+          <p id="words-help" class="sr-only">Press Enter to make sentences. Enter never speaks.</p>
+          <div id="word-buttons" class="word-grid"></div>
+          <div class="composer-actions">
+            <button id="undo" class="btn" type="button">Undo last word</button>
+            <button id="clear" class="btn" type="button">Clear</button>
+            <button id="make-sentences" class="btn primary" type="button">Make sentences</button>
+          </div>
+        </section>
+
+        <section class="panel choices" aria-labelledby="choices-heading">
+          <div class="section-head">
+            <h2 id="choices-heading">Choose a sentence</h2>
+            <p class="hint">Press one to speak.</p>
+          </div>
+          <div id="choice-list" class="choice-list"></div>
+          <p id="ai-notice" class="notice" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <section class="speech-panel" aria-labelledby="speech-heading">
+        <div class="speech-copy">
+          <h2 id="speech-heading">Speaking</h2>
+          <p id="spoken-sentence" class="spoken" data-empty="true">Nothing yet</p>
+          <p id="voice-notice" class="voice-notice" role="status" aria-live="polite"></p>
+        </div>
+        <div class="speech-actions">
+          <button id="stop" class="btn big stop-btn" type="button">Stop</button>
+          <button id="again" class="btn big again-btn" type="button" disabled>Say again</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="./speech.js"></script>
+  <script src="./controller.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -140,7 +140,12 @@ async function warmupCurrentModel() {
     setAiStatus('ready', 'Local AI ready.');
     return;
   }
-  if (result.reason === 'cancelled') return;
+  if (result.reason === 'cancelled') {
+    if (currentSettings.aiEnabled) {
+      setAiStatus('unavailable', 'Local AI is not ready. Your words still work.');
+    }
+    return;
+  }
   const failure = statusForFailure(result.reason, model);
   setAiStatus(failure.state, failure.message);
 }
@@ -209,7 +214,7 @@ function registerIpc() {
     }
 
     cancelActiveSuggestion();
-    cancelWarmup();
+    // Starting a sentence request must leave the startup warm-up running.
     const controller = new AbortController();
     const active = { requestId, controller };
     activeSuggestion = active;
@@ -233,6 +238,8 @@ function registerIpc() {
       setAiStatus('ready', 'Local AI ready.');
       return { requestId, ok: true, sentences: result.sentences };
     } catch (_error) {
+      const failure = statusForFailure('unavailable', currentSettings.aiModel);
+      setAiStatus(failure.state, failure.message);
       return { requestId, ok: false, reason: 'unavailable' };
     } finally {
       if (activeSuggestion === active) activeSuggestion = null;
@@ -341,6 +348,7 @@ if (!gotSingleInstanceLock) {
     if (quitAfterUnload) return;
     quitAfterUnload = true;
     event.preventDefault();
+    if (gotSingleInstanceLock) app.releaseSingleInstanceLock();
     cancelActiveSuggestion();
     cancelWarmup();
     const model = currentSettings && currentSettings.aiModel;

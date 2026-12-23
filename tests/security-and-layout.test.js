@@ -94,6 +94,23 @@ test('the model is unloaded on app close', () => {
   assert.match(mainJs, /ollamaClient[\s\S]{0,80}\.unload\(/);
 });
 
+test('Make sentences keeps startup loading alive, Loading has a fallback, and immediate reopen is not blocked', () => {
+  const suggestStart = mainJs.indexOf("ipcMain.handle('ai:suggest'");
+  const cancelStart = mainJs.indexOf("ipcMain.handle('ai:cancel'", suggestStart);
+  assert.ok(suggestStart >= 0 && cancelStart > suggestStart);
+  const suggestBlock = mainJs.slice(suggestStart, cancelStart);
+  assert.equal(suggestBlock.includes('cancelWarmup('), false);
+  assert.match(suggestBlock, /catch \(_error\)[\s\S]*setAiStatus\(failure\.state, failure\.message\)/);
+  assert.match(mainJs, /result\.reason === 'cancelled'[\s\S]*?setAiStatus\('unavailable'/);
+
+  const quitStart = mainJs.indexOf("app.on('before-quit'");
+  assert.ok(quitStart >= 0);
+  const quitBlock = mainJs.slice(quitStart);
+  const releaseAt = quitBlock.indexOf('releaseSingleInstanceLock()');
+  const unloadAt = quitBlock.indexOf('.unload(');
+  assert.ok(releaseAt >= 0 && unloadAt > releaseAt, 'release the lock before waiting to unload');
+});
+
 test('quick controls and speech stay outside the scrolling middle area', () => {
   const layoutStart = html.indexOf('<main class="layout">');
   const layoutEnd = html.indexOf('</main>', layoutStart);

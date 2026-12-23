@@ -22,11 +22,11 @@ Electron is pinned to `45.8.2` as a development dependency. There are no runtime
 
 - Always-visible quick buttons: Yes, No, Help, Pain, Wait.
 - A large text box, 24 word buttons, Undo last word (removes a whole word button such as “thank you”), Clear, and Make sentences.
-- Four fixed choice positions: My exact words first, then up to three checked AI sentences. **Thinking...** appears in empty AI positions only while a request is running.
-- Large Stop and Say again buttons, and a very large text area shows the sentence being spoken.
+- Four fixed choice positions: My exact words first, then up to three checked AI sentences. All four buttons keep one tall fixed height from the start and never scroll inside; every sentence is fitted and shown in full. **Thinking...** appears in empty AI positions only while a request is running.
+- Large Stop and Say again buttons, and a very large text area shows the whole sentence being spoken. The Speaking panel has a fixed height for each window and text size; the sentence shrinks as needed but never below 28 px.
 - Settings for local Windows voice, speed, volume, text size, high contrast, AI on/off, AI model, and the repeated-press guard.
 - Everything works by mouse, touch, or keyboard. Enter in the text box makes sentences and never speaks. The app speaks only after a sentence, quick button, or Say again is pressed.
-- Stop, Say again, the spoken sentence, and the quick buttons stay fixed while the middle area scrolls, including at 1120 × 720 and at every text size.
+- Stop, Say again, the spoken sentence, and the quick buttons stay fixed while the middle area scrolls, including at 1120 × 720 and at every text size. In small windows, hint lines are hidden and headings are shortened so the text box and at least one whole choice stay visible.
 
 ## Local speech
 

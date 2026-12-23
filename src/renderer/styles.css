@@ -1,5 +1,7 @@
 :root {
   --base: 22px;
+  --choice-height: 182px;
+  --speech-height: calc(var(--base) * 6.6);
   --bg: #f2eee5;
   --surface: #fffdf7;
   --surface-2: #e9e2d5;
@@ -180,6 +182,10 @@ h2 {
   line-height: 1.2;
 }
 
+.short-heading {
+  display: none;
+}
+
 .local-badge {
   display: inline-block;
   padding: 5px 13px;
@@ -353,7 +359,7 @@ html[data-text-size="32"] .word-grid {
 
 .choice-list {
   display: grid;
-  grid-template-rows: repeat(4, max(100px, calc(var(--base) * 4.5)));
+  grid-template-rows: repeat(4, var(--choice-height));
   gap: 8px;
 }
 
@@ -396,19 +402,14 @@ html[data-text-size="32"] .word-grid {
 
 .choice-text {
   display: block;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   width: 100%;
   min-height: 0;
-  overflow: hidden;
-  font-size: max(28px, calc(var(--base) * 1.15));
+  overflow: visible;
+  font-size: clamp(28px, calc(var(--base) * 0.95), 36px);
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.16;
   overflow-wrap: anywhere;
-  scrollbar-width: thin;
-}
-
-.choice-text.is-scrollable {
-  overflow-y: auto;
 }
 
 .choice[data-state="thinking"] .choice-text {
@@ -428,7 +429,10 @@ html[data-text-size="32"] .word-grid {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
+  height: var(--speech-height);
+  min-height: 0;
   padding: 8px 14px;
+  overflow: hidden;
   border: 3px solid var(--border);
   border-radius: 14px;
   background: var(--spoken-bg);
@@ -436,7 +440,16 @@ html[data-text-size="32"] .word-grid {
 }
 
 .speech-copy {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.speech-copy h2 {
+  flex: 0 0 auto;
 }
 
 .speech-copy h2 {
@@ -444,8 +457,10 @@ html[data-text-size="32"] .word-grid {
 }
 
 .spoken {
-  min-height: calc(var(--base) * 2.35);
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0 0 2px;
+  overflow: hidden;
   color: var(--spoken-text);
   font-size: clamp(40px, calc(var(--base) * 2.08), 56px);
   font-weight: 700;
@@ -459,10 +474,15 @@ html[data-text-size="32"] .word-grid {
 }
 
 .voice-notice {
+  flex: 0 0 auto;
   margin: 0;
   color: var(--spoken-muted);
   font-size: var(--base);
   font-weight: 600;
+}
+
+.voice-notice:empty {
+  display: none;
 }
 
 .speech-actions {
@@ -678,6 +698,65 @@ html[data-contrast="high"] .speech-panel button:focus {
 
   .speech-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 780px) {
+  .layout .hint {
+    display: none;
+  }
+
+  .long-heading {
+    display: none;
+  }
+
+  .short-heading {
+    display: inline;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .brand {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .local-badge {
+    display: none;
+  }
+
+  .topbar .btn {
+    min-width: 112px;
+    min-height: 56px;
+  }
+
+  .ai-status {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .quick-panel {
+    grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .section-head {
+    margin-bottom: 3px;
+  }
+
+  .workspace .panel {
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 

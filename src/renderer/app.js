@@ -56,6 +56,51 @@
     return button;
   }
 
+  function fitTextToBox(element, minPixels) {
+    if (!element) return;
+    element.style.fontSize = '';
+    let size = parseFloat(window.getComputedStyle(element).fontSize);
+    if (!Number.isFinite(size)) return;
+    if (size < minPixels) {
+      element.style.fontSize = minPixels + 'px';
+      size = minPixels;
+    }
+    while (element.scrollHeight > element.clientHeight + 1 && size > minPixels) {
+      size = Math.max(minPixels, size - 1);
+      element.style.fontSize = size + 'px';
+    }
+  }
+
+  function choiceTextFits(button, text) {
+    const buttonRect = button.getBoundingClientRect();
+    const textRect = text.getBoundingClientRect();
+    const style = window.getComputedStyle(button);
+    const top = buttonRect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+    const bottom = buttonRect.bottom - parseFloat(style.borderBottomWidth) - parseFloat(style.paddingBottom);
+    return textRect.top >= top - 1 && textRect.bottom <= bottom + 1;
+  }
+
+  function fitChoiceText(button, text, minPixels) {
+    text.style.fontSize = '';
+    let size = parseFloat(window.getComputedStyle(text).fontSize);
+    if (!Number.isFinite(size)) return;
+    if (size < minPixels) {
+      text.style.fontSize = minPixels + 'px';
+      size = minPixels;
+    }
+    while (!choiceTextFits(button, text) && size > minPixels) {
+      size = Math.max(minPixels, size - 1);
+      text.style.fontSize = size + 'px';
+    }
+  }
+
+  function fitAllText() {
+    choiceElements.forEach(function (parts) {
+      fitChoiceText(parts.button, parts.text, 28);
+    });
+    fitTextToBox(elements.spokenSentence, 28);
+  }
+
   function formatSeconds(milliseconds) {
     const seconds = Number(milliseconds) / 1000;
     return seconds.toFixed(1) + (seconds === 1 ? ' second' : ' seconds');
@@ -80,10 +125,7 @@
       if (!parts) return;
       parts.label.textContent = choice.label;
       parts.text.textContent = choice.text;
-      parts.text.classList.toggle(
-        'is-scrollable',
-        parts.text.scrollHeight > parts.text.clientHeight + 6
-      );
+      fitChoiceText(parts.button, parts.text, 28);
       parts.button.dataset.state = choice.state;
       parts.button.disabled = choice.state !== 'ready';
       const ariaLabel =
@@ -96,6 +138,7 @@
     elements.aiNotice.textContent = state.aiNotice;
     elements.spokenSentence.textContent = state.spokenText || 'Nothing yet';
     elements.spokenSentence.dataset.empty = state.spokenText ? 'false' : 'true';
+    fitTextToBox(elements.spokenSentence, 28);
     elements.voiceNotice.textContent = state.voiceNotice;
     elements.again.disabled = !state.canSayAgain;
 
@@ -363,6 +406,7 @@
     });
 
     bindSettingsEvents();
+    window.addEventListener('resize', fitAllText);
   }
 
   async function init() {

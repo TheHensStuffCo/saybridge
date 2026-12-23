@@ -128,6 +128,23 @@ test('layout CSS locks the outer window and scrolls only the workspace', () => {
   assert.match(css, /html\[data-text-size="32"\] \.word-grid/);
 });
 
+test('choice buttons stay tall with no inner scroll, the speech panel stays fixed, and small windows stay compact', () => {
+  assert.match(css, /--choice-height:\s*182px/);
+  assert.match(css, /--speech-height:\s*calc\(var\(--base\) \* 6\.6\)/);
+  assert.match(css, /\.choice-list\s*\{[^}]*grid-template-rows:\s*repeat\(4,\s*var\(--choice-height\)\)/s);
+  assert.match(css, /\.choice-text\s*\{[^}]*overflow:\s*visible/s);
+  assert.equal(/is-scrollable/.test(css), false);
+  assert.equal(/is-scrollable/.test(appJs), false);
+  assert.match(css, /\.speech-panel\s*\{[^}]*height:\s*var\(--speech-height\)/s);
+  assert.match(css, /\.spoken\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(appJs, /fitChoiceText\(parts\.button, parts\.text, 28\)/);
+  assert.match(appJs, /fitTextToBox\(elements\.spokenSentence, 28\)/);
+  assert.match(html, /class="long-heading"/);
+  assert.match(html, /class="short-heading"/);
+  assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.layout \.hint\s*\{[^}]*display:\s*none/s);
+  assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.short-heading\s*\{[^}]*display:\s*inline/s);
+});
+
 test('the four fixed choice positions and the 24 word buttons are present', () => {
   const constants = require('../src/shared/constants');
   assert.equal(constants.WORD_BUTTONS.length, 24);

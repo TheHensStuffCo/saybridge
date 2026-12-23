@@ -6,7 +6,8 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests"
+    "test": "node --test tests",
+    "check:model": "node scripts/real-model-check.js"
   },
   "devDependencies": {
     "electron": "45.8.2"

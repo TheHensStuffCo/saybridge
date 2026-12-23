@@ -1,0 +1,77 @@
+# Assistive speech app
+
+A local Windows 11 desktop app for adults who know what they want to say but have trouble speaking. The person enters or presses a few words, chooses a sentence, and the PC speaks it with a local Windows voice.
+
+The working title, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+
+**Not a medical device. Do not rely on it to call for help in an emergency.**
+
+## Start it
+
+From PowerShell:
+
+```powershell
+cd <this project folder>
+npm install
+npm start
+```
+
+Electron is pinned to `45.8.2` as a development dependency. There are no runtime packages. The app uses Ollama only at `http://127.0.0.1:11434` with the default model `qwen3:4b`. It never downloads a model. If Ollama is not running or the model is missing, quick buttons, exact words, and local speech still work.
+
+## What it does
+
+- Always-visible quick buttons: Yes, No, Help, Pain, Wait.
+- A large text box, 24 word buttons, Undo last word (removes a whole word button such as “thank you”), Clear, and Make sentences.
+- Four fixed choice positions: My exact words first, then up to three checked AI sentences. **Thinking...** appears in empty AI positions only while a request is running.
+- Large Stop and Say again buttons, and a very large text area shows the sentence being spoken.
+- Settings for local Windows voice, speed, volume, text size, high contrast, AI on/off, AI model, and the repeated-press guard.
+- Everything works by mouse, touch, or keyboard. Enter in the text box makes sentences and never speaks. The app speaks only after a sentence, quick button, or Say again is pressed.
+- Stop, Say again, the spoken sentence, and the quick buttons stay fixed while the middle area scrolls, including at 1120 × 720 and at every text size.
+
+## Local speech
+
+Speech uses Electron's `speechSynthesis` with voices installed in Windows. Only voices with `localService === true` are listed and used. If no local voice exists, the app says so on screen and still shows the sentence in large text.
+
+## Local AI and checks
+
+- Only the main process contacts Ollama, only at `127.0.0.1:11434`; redirects are not followed.
+- Cloud models are hidden and refused: any model with `remote_host` or `remote_model`, or `cloud` in its tag, is rejected, and the list is checked again before each request.
+- Startup warm-up may wait up to 60 seconds. A sentence request stops after 15 seconds and shows: “No suggestions. You can still use your own words.”
+- Requests ask Ollama to disable thinking and return schema-shaped JSON. Every reply is checked; if `/api/chat` ignores the schema, the client switches to `/api/generate` and still checks the reply.
+- `keep_alive` is 60 minutes for warm-up and suggestion requests. The main process asks Ollama to unload the model when the app quits.
+- Each suggestion is checked in ordinary code. It is discarded if it adds or loses a negative or moves what the negative applies to; changes a number, its order, or the main word after it; drops a main or direction/time word; drops or reorders people (with “thank you” not counting as “you”); adds a main word outside the fixed helper list; changes a word ending outside direct -s/-es/-ed/-ing, doubled letters, or dropped final e; repeats another choice; is over 12 words; or is not one plain sentence.
+- Missing apostrophes such as `cant`, `im`, `ive`, `id`, `youre`, and `thats` are understood. `ill` and `well` are left as ordinary words.
+- The AI text is rendered as plain text with `textContent`, never as HTML.
+
+## Privacy and security
+
+- Nothing the person writes or says is saved or logged. Only settings are stored, in `%APPDATA%\Speak for me\settings.json`.
+- No cloud, accounts, telemetry, update checks, microphone, or saved history.
+- Electron runs with context isolation, sandbox, Node off in the window, strict CSP (`connect-src 'none'`), sender checks on all IPC, denied navigation/new windows, denied permission requests, no spellchecker, and the AI origin locked to `127.0.0.1:11434` in the main process.
+
+## Tests
+
+```powershell
+npm test
+npm run check:model
+```
+
+`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers all 20 required sentence examples plus 35 more, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, and layout structure.
+
+`npm run check:model` sends the 12 supplied phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
+
+## Word list source
+
+`data/english-words.txt` was downloaded from:
+
+`https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt`
+
+Downloaded on 2026-12-23. The list is from the `dwyl/english-words` project and is dedicated to the public domain (Unlicense). Its license text is in `data/english-words-LICENSE.txt`. The bundled list is used only to make the one-letter typo allowance safe: a real word is never “fixed” into another real word.
+
+## Limits
+
+- No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, installer, or control of other apps.
+- Speech depends on voices installed in Windows. The app does not install voices.
+- AI suggestions are best-effort local rewrites and are only offered after the ordinary-code checks pass. The person's exact words are always first and always available without AI.
+- A forced process kill cannot send the unload request; normal closing does.
+- This version is local-only and is not published or packaged.

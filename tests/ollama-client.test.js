@@ -13,7 +13,8 @@ const {
   WARMUP_TIMEOUT_MS,
   KEEP_ALIVE,
   SENTENCE_SCHEMA,
-  SYSTEM_PROMPT
+  SYSTEM_PROMPT,
+  formatUserMessage
 } = require('../src/main/ollama-client');
 const { startFakeOllama, sendJson } = require('./helpers/fake-ollama');
 
@@ -186,6 +187,10 @@ test('invalid /api/chat schema falls back to /api/generate and future requests u
     assert.equal(chatBody.think, false);
     assert.equal(chatBody.keep_alive, '60m');
     assert.deepEqual(chatBody.format, SENTENCE_SCHEMA);
+    assert.equal(chatBody.messages[0].content, SYSTEM_PROMPT);
+    assert.equal(chatBody.messages[1].content, '"blue cup please" ->');
+    const generateBody = server.requests[2].body;
+    assert.equal(generateBody.prompt, SYSTEM_PROMPT + '\n\n"blue cup please" ->');
 
     const second = await client.suggest({ text: 'blue cup please', model: 'qwen3:4b' });
     assert.equal(second.ok, true);
@@ -243,16 +248,30 @@ test('every model request uses a 60-minute keep-alive and unload sends keep_aliv
   }
 });
 
-test('the prompt requires one sentence, mixed-up word handling, and three separate worked examples', () => {
-  assert.match(SYSTEM_PROMPT, /ONE single sentence/);
-  assert.match(SYSTEM_PROMPT, /mixed-up order/);
-  assert.match(SYSTEM_PROMPT, /coat wet/);
-  assert.match(SYSTEM_PROMPT, /window open/);
-  assert.match(SYSTEM_PROMPT, /book lost/);
+test('the system prompt matches the audited text word for word', () => {
+  const expected = `You help an adult who has trouble speaking. They give a few words. Guess what they most likely want to say to the person next to them, and write it as up to three short, natural sentences.
+Return JSON only: {"sentences":["..."]}.
+Rules:
+- Each choice is ONE sentence of 12 words or fewer, ending in . ? or !
+- Use the person's own words. Keep every one of them, in the same form. Do not swap in a different word.
+- The words may be in a mixed-up order.
+- A thing or a place usually means they want it or want to go there. A feeling or a body part is about them.
+- "no" or "not" before a thing usually means they do not want it.
+- Keep every "no" or "not", every number and every person.
+- Do not add facts, names, places, times or reasons.
+- If only one or two sentences make sense, return only those.
+Examples:
+"juice orange please" -> {"sentences":["Could I have some orange juice, please?","I want orange juice, please.","Please get me some orange juice."]}
+"no shots" -> {"sentences":["I do not want any shots.","Please, no shots.","No shots for me."]}
+"bed sleepy" -> {"sentences":["I am sleepy and want to go to bed.","I feel sleepy, please help me to bed."]}
+"radio quiet" -> {"sentences":["The radio is too quiet.","The radio is quiet."]}
+"lunch already ate" -> {"sentences":["I already ate lunch.","I already ate my lunch."]}
+"son visit Friday" -> {"sentences":["My son will visit on Friday.","Is my son going to visit on Friday?"]}`;
+  assert.equal(SYSTEM_PROMPT, expected);
+  assert.equal(formatUserMessage('water cold please'), '"water cold please" ->');
   for (const phrase of TWELVE_TEST_PHRASES) {
-    assert.equal(SYSTEM_PROMPT.includes(phrase), false, 'worked examples must differ from the 12 test phrases');
+    assert.equal(SYSTEM_PROMPT.includes('"' + phrase + '" ->'), false);
   }
-  assert.equal(/("sentences":\[)/.test(SYSTEM_PROMPT), true);
 });
 
 test('timeout is reported correctly even after the reply has started', async () => {

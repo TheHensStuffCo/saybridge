@@ -27,25 +27,28 @@ const SENTENCE_SCHEMA = Object.freeze({
   additionalProperties: false
 });
 
-const SYSTEM_PROMPT = [
-  'Rewrite the person\'s short words into up to three short sentences with the same meaning.',
-  'Return JSON only, matching this schema: {"sentences":["..."]}.',
-  'Each choice must be ONE single sentence, not two sentences joined together.',
-  'The person\'s words may be in a mixed-up order; use their meaning, not their order.',
-  'Write in the first person unless a direct question is more natural.',
-  'Each sentence must be 12 words or fewer and end with . ? or !.',
-  'Offer different intentions when they fit: a request, a statement, and a question.',
-  'Keep every main word, every direction or time word, every person, every negative (no, not, never, don\'t, can\'t, without), and every number in the same order and with the same following word.',
-  'Do not add facts, names, feelings, numbers, or reasons.',
-  'Do not repeat a sentence. It is fine to return fewer than three sentences.',
-  'Worked examples (not the person\'s words):',
-  'Words: "coat wet"',
-  '{"sentences":["My coat is wet.","I need help with my wet coat.","Can you help with my wet coat?"]}',
-  'Words: "window open"',
-  '{"sentences":["The window is open.","Please open the window.","Can you open the window, please?"]}',
-  'Words: "book lost"',
-  '{"sentences":["My book is lost.","I lost my book.","Can you help with my lost book?"]}'
-].join('\n');
+const SYSTEM_PROMPT = `You help an adult who has trouble speaking. They give a few words. Guess what they most likely want to say to the person next to them, and write it as up to three short, natural sentences.
+Return JSON only: {"sentences":["..."]}.
+Rules:
+- Each choice is ONE sentence of 12 words or fewer, ending in . ? or !
+- Use the person's own words. Keep every one of them, in the same form. Do not swap in a different word.
+- The words may be in a mixed-up order.
+- A thing or a place usually means they want it or want to go there. A feeling or a body part is about them.
+- "no" or "not" before a thing usually means they do not want it.
+- Keep every "no" or "not", every number and every person.
+- Do not add facts, names, places, times or reasons.
+- If only one or two sentences make sense, return only those.
+Examples:
+"juice orange please" -> {"sentences":["Could I have some orange juice, please?","I want orange juice, please.","Please get me some orange juice."]}
+"no shots" -> {"sentences":["I do not want any shots.","Please, no shots.","No shots for me."]}
+"bed sleepy" -> {"sentences":["I am sleepy and want to go to bed.","I feel sleepy, please help me to bed."]}
+"radio quiet" -> {"sentences":["The radio is too quiet.","The radio is quiet."]}
+"lunch already ate" -> {"sentences":["I already ate lunch.","I already ate my lunch."]}
+"son visit Friday" -> {"sentences":["My son will visit on Friday.","Is my son going to visit on Friday?"]}`;
+
+function formatUserMessage(text) {
+  return '"' + text + '" ->';
+}
 
 function hasRemoteValue(value, depth) {
   const level = depth || 0;
@@ -369,7 +372,7 @@ function createOllamaClient(options) {
         model,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: 'The person\'s words: ' + text }
+          { role: 'user', content: formatUserMessage(text) }
         ],
         stream: false,
         think: false,
@@ -383,7 +386,7 @@ function createOllamaClient(options) {
   }
 
   async function callGenerate(model, text, signal, timeoutMs) {
-    const prompt = SYSTEM_PROMPT + '\n\nThe person\'s words: ' + text;
+    const prompt = SYSTEM_PROMPT + '\n\n' + formatUserMessage(text);
     const payload = await requestJson({
       method: 'POST',
       path: '/api/generate',
@@ -535,5 +538,6 @@ module.exports = {
   WARMUP_TIMEOUT_MS,
   KEEP_ALIVE,
   SENTENCE_SCHEMA,
-  SYSTEM_PROMPT
+  SYSTEM_PROMPT,
+  formatUserMessage
 };

@@ -4,6 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, screen, session, shell } = require('electron');
 const brand = require('../brand');
+const packageInfo = require('../../package.json');
 const { createSettingsStore } = require('./settings-store');
 const {
   SETUP_MODEL,
@@ -196,6 +197,7 @@ function registerIpc() {
     requireTrustedSender(event);
     return {
       appName: brand.appName,
+      version: packageInfo.version,
       publisher: brand.publisher,
       contact: brand.contact,
       disclaimer: brand.disclaimer

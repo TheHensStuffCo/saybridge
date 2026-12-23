@@ -1,15 +1,61 @@
 {
   "name": "saybridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Local Saybridge app for Windows 11.",
+  "description": "Assistive speech app that turns a few words into a spoken sentence.",
+  "author": {
+    "name": "The HensStuff Co",
+    "email": "devrequest@thekacklinghens.com"
+  },
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test tests",
-    "check:model": "node scripts/real-model-check.js"
+    "check:model": "node scripts/real-model-check.js",
+    "dist:win": "electron-builder --win --publish never"
   },
   "devDependencies": {
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "HensStuffCo.Saybridge",
+    "productName": "Saybridge",
+    "copyright": "Copyright © 2026 The HensStuff Co",
+    "artifactName": "Saybridge-Setup-${version}.${ext}",
+    "asar": true,
+    "publish": [],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "data/**/*",
+      "package.json",
+      "data/english-words-LICENSE.txt"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Saybridge",
+      "uninstallDisplayName": "Saybridge 0.2.0",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

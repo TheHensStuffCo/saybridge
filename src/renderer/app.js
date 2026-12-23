@@ -692,7 +692,12 @@
       elements.appName.textContent = appInfo.appName;
     }
     if (appInfo) {
-      const parts = [appInfo.appName, appInfo.publisher, appInfo.contact].filter(Boolean);
+      const parts = [
+        appInfo.appName,
+        appInfo.publisher,
+        appInfo.contact,
+        appInfo.version ? 'Trial version ' + appInfo.version : null
+      ].filter(Boolean);
       elements.settingsAbout.textContent =
         parts.join(' · ') + (appInfo.disclaimer ? ' — ' + appInfo.disclaimer : '');
     }

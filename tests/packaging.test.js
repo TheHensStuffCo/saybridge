@@ -1,0 +1,104 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+
+function read(relativePath) {
+  return fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+}
+
+const packageJson = JSON.parse(read('package.json'));
+const mainJs = read('src/main/main.js');
+const appJs = read('src/renderer/app.js');
+const readme = read('README.md');
+
+test('package metadata and the pinned builder are exact for the 0.2.0 trial', () => {
+  assert.equal(packageJson.name, 'saybridge');
+  assert.equal(packageJson.version, '0.2.0');
+  assert.equal(
+    packageJson.description,
+    'Assistive speech app that turns a few words into a spoken sentence.'
+  );
+  assert.deepEqual(packageJson.author, {
+    name: 'The HensStuff Co',
+    email: 'devrequest@thekacklinghens.com'
+  });
+  assert.equal(packageJson.private, true);
+  assert.equal(packageJson.devDependencies.electron, '45.8.2');
+  assert.equal(packageJson.devDependencies['electron-builder'], '26.18.0');
+  assert.equal(packageJson.dependencies, undefined);
+  assert.equal(packageJson.scripts['dist:win'], 'electron-builder --win --publish never');
+});
+
+test('the About line reads Trial version from package.json through the main process', () => {
+  assert.match(mainJs, /const packageInfo = require\('\.\.\/\.\.\/package\.json'\)/);
+  assert.match(mainJs, /version:\s*packageInfo\.version/);
+  assert.match(appJs, /appInfo\.version \? 'Trial version ' \+ appInfo\.version : null/);
+  assert.match(readme, /Trial version 0\.2\.0/);
+});
+
+test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
+  const build = packageJson.build;
+  assert.equal(build.appId, 'HensStuffCo.Saybridge');
+  assert.equal(build.productName, 'Saybridge');
+  assert.equal(build.artifactName, 'Saybridge-Setup-${version}.${ext}');
+  assert.equal(build.asar, true);
+  assert.equal(build.directories.output, 'dist');
+  assert.equal(build.win.icon, 'build/icon.ico');
+  assert.deepEqual(build.win.target, [{ target: 'nsis', arch: ['x64'] }]);
+  assert.equal(build.nsis.oneClick, false);
+  assert.equal(build.nsis.perMachine, false);
+  assert.equal(build.nsis.allowElevation, false);
+  assert.equal(build.nsis.createDesktopShortcut, true);
+  assert.equal(build.nsis.createStartMenuShortcut, true);
+  assert.equal(build.nsis.shortcutName, 'Saybridge');
+  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.0');
+  assert.equal(build.nsis.deleteAppDataOnUninstall, false);
+  assert.deepEqual(build.publish, []);
+  assert.match(mainJs, /app\.setAppUserModelId\('HensStuffCo\.Saybridge'\)/);
+  assert.equal(/autoUpdater/.test(mainJs), false);
+  assert.equal(/electron-updater|sentry|telemetry/i.test(read('package.json')), false);
+});
+
+test('packaging includes only src, data, package.json and the word-list license in app.asar', () => {
+  const files = packageJson.build.files;
+  assert.ok(files.includes('src/**/*'));
+  assert.ok(files.includes('data/**/*'));
+  assert.ok(files.includes('package.json'));
+  assert.ok(files.includes('data/english-words-LICENSE.txt'));
+  for (const entry of files) {
+    assert.match(entry, /^(src\/|data\/|package\.json$)/);
+  }
+  assert.equal(files.some((entry) => /tests|scripts|README|build|screenshots/i.test(entry)), false);
+  assert.match(read('.gitignore'), /^dist\/$/m);
+  assert.match(readme, /app\.asar/);
+  assert.match(readme, /Settings stay in `%APPDATA%\\Saybridge`/);
+  assert.match(readme, /Uninstalling Saybridge leaves Ollama and its downloaded models untouched/);
+  assert.match(readme, /not code-signed/);
+});
+
+test('the original speech-bubble bridge icon exists at Windows icon sizes including 16 px', () => {
+  const ico = fs.readFileSync(path.join(ROOT, 'build', 'icon.ico'));
+  assert.equal(ico.readUInt16LE(0), 0);
+  assert.equal(ico.readUInt16LE(2), 1);
+  const count = ico.readUInt16LE(4);
+  assert.ok(count >= 4);
+  const sizes = [];
+  for (let index = 0; index < count; index += 1) {
+    const entry = 6 + index * 16;
+    const width = ico[entry] === 0 ? 256 : ico[entry];
+    const height = ico[entry + 1] === 0 ? 256 : ico[entry + 1];
+    assert.equal(width, height);
+    sizes.push(width);
+  }
+  for (const size of [16, 32, 48, 256]) {
+    assert.ok(sizes.includes(size), `missing ${size}px icon`);
+  }
+  const png = fs.readFileSync(path.join(ROOT, 'build', 'icon.png'));
+  assert.equal(png.readUInt32BE(16), 256);
+  assert.equal(png.readUInt32BE(20), 256);
+});

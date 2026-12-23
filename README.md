@@ -2,7 +2,7 @@
 
 Saybridge is a local Windows 11 desktop app for adults who know what they want to say but have trouble speaking. The person enters or presses a few words, chooses a sentence, and the PC speaks it with a local Windows voice.
 
-The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com. The About line includes `Trial version 0.2.0`, read from `package.json`.
 
 **Not a medical device. Do not rely on it to call for help in an emergency.**
 
@@ -16,7 +16,19 @@ npm install
 npm start
 ```
 
-Electron is pinned to `45.8.2` as a development dependency. There are no runtime packages. The app uses Ollama only at `http://127.0.0.1:11434` with the default model `qwen3:4b`. A new user can set up AI inside the app without a terminal: when Ollama is not running or `qwen3:4b` is missing, **Set up AI** opens a two-step panel. The first step opens the free Ollama download page at `https://ollama.com/download/windows` in the normal browser. The second step downloads only the fixed `qwen3:4b` model (about 2.5 GB) after the person presses **Download**. If Ollama is not running or the model is missing, quick buttons, exact words, and local speech still work.
+Electron is pinned to `45.8.2` as a development dependency. `electron-builder` is pinned to `26.18.0` for the Windows installer. There are no runtime packages. The app uses Ollama only at `http://127.0.0.1:11434` with the default model `qwen3:4b`. A new user can set up AI inside the app without a terminal: when Ollama is not running or `qwen3:4b` is missing, **Set up AI** opens a two-step panel. The first step opens the free Ollama download page at `https://ollama.com/download/windows` in the normal browser. The second step downloads only the fixed `qwen3:4b` model (about 2.5 GB) after the person presses **Download**. If Ollama is not running or the model is missing, quick buttons, exact words, and local speech still work.
+
+## Windows installer
+
+```powershell
+npm run dist:win
+```
+
+This builds `dist\Saybridge-Setup-0.2.0.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+
+The packaged `app.asar` contains only `src`, `data`, `package.json`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
+
+Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting. The installer is not code-signed, so Windows may show an unknown-publisher warning.
 
 ## What it does
 
@@ -57,7 +69,7 @@ npm test
 npm run check:model
 ```
 
-`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers the earlier required sentence examples, the 5 final required examples, and 106 additional made-up examples, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, layout structure, and fake-server AI setup tests for missing Ollama, missing model, progress, success, cancel, resume, stream errors, incomplete streams, refused model names, and the fixed browser address.
+`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers the earlier required sentence examples, the 5 final required examples, and 106 additional made-up examples, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, layout structure, packaging metadata and icon sizes, and fake-server AI setup tests for missing Ollama, missing model, progress, success, cancel, resume, stream errors, incomplete streams, refused model names, and the fixed browser address.
 
 `npm run check:model` sends the 12 supplied phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
 
@@ -71,9 +83,9 @@ Downloaded on 2026-12-23. The list is from the `dwyl/english-words` project and 
 
 ## Limits
 
-- No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, installer, or control of other apps.
+- No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, or control of other apps.
 - Speech depends on voices installed in Windows. The app does not install voices.
 - AI suggestions are best-effort local rewrites and are only offered after the ordinary-code checks pass. The person's exact words are always first and always available without AI.
 - The checks cannot catch every change of meaning, such as who did what to whom. Read a sentence before choosing it.
 - A forced process kill cannot send the unload request; normal closing does.
-- This version is local-only and is not published or packaged.
+- This version is local-only and is not published. The Windows installer is unsigned.

@@ -5,6 +5,11 @@ const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, screen, session } = require('electron');
 const brand = require('../brand');
 const { createSettingsStore } = require('./settings-store');
+const {
+  createOllamaClient,
+  DEFAULT_TIMEOUT_MS,
+  WARMUP_TIMEOUT_MS
+} = require('./ollama-client');
 
 const INDEX_PATH = path.join(__dirname, '..', 'renderer', 'index.html');
 const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'preload.js');
@@ -36,6 +41,11 @@ app.setAppUserModelId('HensStuffCo.AssistiveSpeech');
 let mainWindow = null;
 let settingsStore = null;
 let currentSettings = null;
+let ollamaClient = null;
+let activeSuggestion = null;
+let warmupController = null;
+let aiStatus = { state: 'loading', message: 'Checking local AI...' };
+let quitAfterUnload = false;
 
 function lockDownSession(targetSession) {
   targetSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
@@ -63,6 +73,89 @@ function requireTrustedSender(event) {
   if (!isTrustedSender(event)) throw new Error('Untrusted sender');
 }
 
+function setAiStatus(state, message) {
+  aiStatus = { state, message };
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('ai:status', Object.assign({}, aiStatus));
+  }
+}
+
+function cancelActiveSuggestion() {
+  if (!activeSuggestion) return;
+  const controller = activeSuggestion.controller;
+  activeSuggestion = null;
+  controller.abort();
+}
+
+function cancelWarmup() {
+  if (!warmupController) return;
+  const controller = warmupController;
+  warmupController = null;
+  controller.abort();
+}
+
+function statusForFailure(reason, model) {
+  if (reason === 'model_missing') {
+    return { state: 'model_missing', message: model + ' is not installed. Your words still work.' };
+  }
+  if (reason === 'cloud_refused') {
+    return { state: 'error', message: 'That AI model is not allowed. Your words still work.' };
+  }
+  if (reason === 'timeout') {
+    return { state: 'error', message: 'The AI model did not answer in time. Your words still work.' };
+  }
+  if (reason === 'invalid_reply') {
+    return { state: 'error', message: 'The AI model could not make suggestions. Your words still work.' };
+  }
+  return { state: 'unavailable', message: 'Ollama is not running. Your words still work.' };
+}
+
+async function warmupCurrentModel() {
+  cancelWarmup();
+  if (!currentSettings.aiEnabled) {
+    setAiStatus('off', 'AI suggestions are off.');
+    return;
+  }
+
+  const model = currentSettings.aiModel;
+  setAiStatus('loading', 'Loading local AI model...');
+  const controller = new AbortController();
+  warmupController = controller;
+
+  let result;
+  try {
+    result = await ollamaClient.warmup({
+      model,
+      signal: controller.signal,
+      timeoutMs: WARMUP_TIMEOUT_MS
+    });
+  } catch (_error) {
+    result = { ok: false, reason: 'unavailable' };
+  }
+
+  if (warmupController !== controller) return;
+  warmupController = null;
+
+  if (result.ok) {
+    setAiStatus('ready', 'Local AI ready.');
+    return;
+  }
+  if (result.reason === 'cancelled') return;
+  const failure = statusForFailure(result.reason, model);
+  setAiStatus(failure.state, failure.message);
+}
+
+function handleAiSettingsChange(before, after) {
+  if (before.aiEnabled === after.aiEnabled && before.aiModel === after.aiModel) return;
+  cancelActiveSuggestion();
+  if (!after.aiEnabled) {
+    cancelWarmup();
+    setAiStatus('off', 'AI suggestions are off.');
+  } else {
+    warmupCurrentModel();
+  }
+}
+
 function registerIpc() {
   ipcMain.handle('app:get-info', (event) => {
     requireTrustedSender(event);
@@ -84,8 +177,75 @@ function registerIpc() {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
       throw new TypeError('Invalid settings');
     }
+    const before = Object.assign({}, currentSettings);
     currentSettings = settingsStore.save(patch);
+    handleAiSettingsChange(before, currentSettings);
     return Object.assign({}, currentSettings);
+  });
+
+  ipcMain.handle('ai:get-status', (event) => {
+    requireTrustedSender(event);
+    return Object.assign({}, aiStatus);
+  });
+
+  ipcMain.handle('ai:list-models', async (event) => {
+    requireTrustedSender(event);
+    return ollamaClient.listModels({ timeoutMs: DEFAULT_TIMEOUT_MS });
+  });
+
+  ipcMain.handle('ai:suggest', async (event, payload) => {
+    requireTrustedSender(event);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('Invalid AI request');
+    }
+
+    const requestId = Number.isInteger(payload.requestId) ? payload.requestId : null;
+    const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+    if (requestId === null || !text || text.length > 1000) {
+      return { requestId, ok: false, reason: 'invalid_request' };
+    }
+    if (!currentSettings.aiEnabled) {
+      return { requestId, ok: false, reason: 'ai_off' };
+    }
+
+    cancelActiveSuggestion();
+    cancelWarmup();
+    const controller = new AbortController();
+    const active = { requestId, controller };
+    activeSuggestion = active;
+
+    try {
+      const result = await ollamaClient.suggest({
+        text,
+        model: currentSettings.aiModel,
+        signal: controller.signal,
+        timeoutMs: DEFAULT_TIMEOUT_MS
+      });
+
+      if (!result.ok) {
+        if (result.reason !== 'cancelled') {
+          const failure = statusForFailure(result.reason, currentSettings.aiModel);
+          setAiStatus(failure.state, failure.message);
+        }
+        return { requestId, ok: false, reason: result.reason };
+      }
+
+      setAiStatus('ready', 'Local AI ready.');
+      return { requestId, ok: true, sentences: result.sentences };
+    } catch (_error) {
+      return { requestId, ok: false, reason: 'unavailable' };
+    } finally {
+      if (activeSuggestion === active) activeSuggestion = null;
+    }
+  });
+
+  ipcMain.handle('ai:cancel', (event, payload) => {
+    requireTrustedSender(event);
+    const requestId = payload && Number.isInteger(payload.requestId) ? payload.requestId : null;
+    if (activeSuggestion && activeSuggestion.requestId === requestId) {
+      cancelActiveSuggestion();
+    }
+    return true;
   });
 }
 
@@ -140,6 +300,8 @@ function createWindow() {
     }
   });
   mainWindow.on('closed', () => {
+    cancelActiveSuggestion();
+    cancelWarmup();
     mainWindow = null;
   });
 
@@ -169,8 +331,27 @@ if (!gotSingleInstanceLock) {
     lockDownSession(session.defaultSession);
     settingsStore = createSettingsStore({ directory: app.getPath('userData') });
     currentSettings = settingsStore.load();
+    ollamaClient = createOllamaClient();
     registerIpc();
     createWindow();
+    warmupCurrentModel();
+  });
+
+  app.on('before-quit', (event) => {
+    if (quitAfterUnload) return;
+    quitAfterUnload = true;
+    event.preventDefault();
+    cancelActiveSuggestion();
+    cancelWarmup();
+    const model = currentSettings && currentSettings.aiModel;
+    if (ollamaClient && model) {
+      ollamaClient
+        .unload({ model, timeoutMs: 2500 })
+        .catch(() => {})
+        .finally(() => app.quit());
+    } else {
+      app.quit();
+    }
   });
 
   app.on('window-all-closed', () => {

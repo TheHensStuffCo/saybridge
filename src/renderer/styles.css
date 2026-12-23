@@ -61,7 +61,8 @@ html[data-contrast="high"] {
 
 html,
 body {
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -71,7 +72,7 @@ body {
   font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   font-size: var(--base);
   line-height: 1.35;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 button,
@@ -112,21 +113,35 @@ input:focus {
 }
 
 .app {
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
   padding: 8px 14px;
   max-width: 1680px;
   margin: 0 auto;
+  overflow: hidden;
 }
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   min-height: 56px;
+}
+
+.ai-status {
+  flex: 0 1 auto;
+  padding: 5px 12px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--base);
+  font-weight: 600;
 }
 
 .topbar-actions {
@@ -177,10 +192,11 @@ h2 {
 }
 
 .layout {
+  min-height: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 8px;
-  align-content: start;
+  overflow: hidden;
 }
 
 .panel {
@@ -229,10 +245,15 @@ h2 {
 }
 
 .workspace {
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
 }
 
 .composer {
@@ -261,8 +282,28 @@ h2 {
 
 .word-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   gap: 7px 8px;
+}
+
+html[data-text-size="24"] .word-grid {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+}
+
+html[data-text-size="26"] .word-grid {
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+}
+
+html[data-text-size="28"] .word-grid {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+}
+
+html[data-text-size="30"] .word-grid {
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+}
+
+html[data-text-size="32"] .word-grid {
+  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
 }
 
 .btn {
@@ -293,9 +334,10 @@ h2 {
 
 .btn.word-btn {
   min-height: 64px;
-  padding: 4px 2px;
+  padding: 4px 3px;
   font-size: max(20px, calc(var(--base) * 0.9));
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .composer-actions {
@@ -405,7 +447,7 @@ h2 {
   min-height: calc(var(--base) * 2.35);
   margin: 0 0 2px;
   color: var(--spoken-text);
-  font-size: calc(var(--base) * 2.08);
+  font-size: clamp(40px, calc(var(--base) * 2.08), 56px);
   font-weight: 700;
   line-height: 1.12;
   overflow-wrap: anywhere;

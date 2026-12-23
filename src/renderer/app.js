@@ -19,6 +19,7 @@
     voiceNotice: document.getElementById('voice-notice'),
     stop: document.getElementById('stop'),
     again: document.getElementById('again'),
+    aiStatus: document.getElementById('ai-status'),
     settingsOpen: document.getElementById('settings-open'),
     settingsDialog: document.getElementById('settings-dialog'),
     settingsClose: document.getElementById('settings-close'),
@@ -33,6 +34,7 @@
     highContrast: document.getElementById('high-contrast'),
     aiEnabled: document.getElementById('ai-enabled'),
     aiModel: document.getElementById('ai-model'),
+    aiModelHelp: document.getElementById('ai-model-help'),
     repeatIgnore: document.getElementById('repeat-ignore'),
     repeatOutput: document.getElementById('repeat-output'),
     settingsAbout: document.getElementById('settings-about')
@@ -41,6 +43,8 @@
   let controller = null;
   let speech = null;
   let appInfo = null;
+  let unsubscribeAiStatus = null;
+  let modelRequestSerial = 0;
   const choiceElements = [];
 
   function createButton(label, className, onClick) {
@@ -84,7 +88,7 @@
       parts.button.disabled = choice.state !== 'ready';
       const ariaLabel =
         choice.state === 'ready'
-          ? choice.label + '. ' + choice.text + '. Press to speak.'
+          ? choice.label + '. ' + choice.text + ' Press to speak.'
           : choice.label + '. ' + choice.text;
       parts.button.setAttribute('aria-label', ariaLabel);
     });
@@ -104,7 +108,8 @@
     elements.textSizeOutput.textContent = settings.textSize + ' px';
     elements.highContrast.checked = Boolean(settings.highContrast);
     elements.aiEnabled.checked = Boolean(settings.aiEnabled);
-    elements.aiModel.disabled = !settings.aiEnabled;
+    elements.aiModel.disabled =
+      !settings.aiEnabled || elements.aiModel.dataset.loading === 'true';
     setControlValue(elements.repeatIgnore, Number(settings.repeatIgnoreMs) / 1000);
     elements.repeatOutput.textContent = formatSeconds(settings.repeatIgnoreMs);
   }
@@ -175,14 +180,67 @@
     elements.voiceHelp.textContent = 'Only voices installed on this PC are shown.';
   }
 
-  function populateModelSelect() {
+  function applyAiStatus(status) {
+    if (!elements.aiStatus) return;
+    if (status && typeof status.message === 'string' && status.message) {
+      elements.aiStatus.textContent = status.message;
+      elements.aiStatus.dataset.state = typeof status.state === 'string' ? status.state : '';
+    }
+  }
+
+  async function populateModelSelect() {
     const current = controller ? controller.getSnapshot().settings.aiModel : '';
+    const serial = ++modelRequestSerial;
     elements.aiModel.textContent = '';
-    const option = document.createElement('option');
-    option.value = current;
-    option.textContent = current;
-    elements.aiModel.appendChild(option);
-    elements.aiModel.value = current;
+    elements.aiModel.dataset.loading = 'true';
+    elements.aiModel.disabled = true;
+    const loading = document.createElement('option');
+    loading.value = '';
+    loading.textContent = 'Checking local models...';
+    loading.disabled = true;
+    loading.selected = true;
+    elements.aiModel.appendChild(loading);
+
+    let result = { ok: false, reason: 'unavailable' };
+    if (window.speakForMe && typeof window.speakForMe.listModels === 'function') {
+      try {
+        result = await window.speakForMe.listModels();
+      } catch (_error) {
+        result = { ok: false, reason: 'unavailable' };
+      }
+    }
+    if (serial !== modelRequestSerial) return;
+
+    delete elements.aiModel.dataset.loading;
+    const models = result && result.ok && Array.isArray(result.models) ? result.models : [];
+    elements.aiModel.textContent = '';
+
+    if (!models.includes(current)) {
+      const missing = document.createElement('option');
+      missing.value = '';
+      missing.textContent =
+        (current || 'No local model') +
+        (result && result.ok ? ' (not installed or not allowed)' : ' (unavailable)');
+      missing.disabled = true;
+      missing.selected = true;
+      elements.aiModel.appendChild(missing);
+    }
+
+    models.forEach(function (name) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      elements.aiModel.appendChild(option);
+    });
+
+    if (models.includes(current)) elements.aiModel.value = current;
+    elements.aiModelHelp.textContent =
+      result && result.ok
+        ? 'Local Ollama models only. Cloud models are hidden and refused.'
+        : 'Ollama is not running. Local models can be listed when it starts.';
+
+    const snapshot = controller ? controller.getSnapshot() : null;
+    elements.aiModel.disabled = !snapshot || !snapshot.settings.aiEnabled || models.length === 0;
   }
 
   function previewSettings(patch) {
@@ -257,6 +315,7 @@
 
     elements.aiEnabled.addEventListener('change', function () {
       persistSettings({ aiEnabled: elements.aiEnabled.checked });
+      if (elements.aiEnabled.checked) populateModelSelect();
     });
 
     elements.aiModel.addEventListener('change', function () {
@@ -347,12 +406,38 @@
       savedSettings && typeof savedSettings === 'object' ? savedSettings : {}
     );
 
+    const bridge = window.speakForMe;
+    const ai = bridge && typeof bridge.suggest === 'function'
+      ? {
+          suggest: function (requestId, text) {
+            return bridge.suggest(requestId, text);
+          },
+          cancel: function (requestId) {
+            if (typeof bridge.cancelAi === 'function') {
+              Promise.resolve(bridge.cancelAi(requestId)).catch(function () {});
+            }
+          }
+        }
+      : null;
+
     controller = createController({
       quickButtons: constants.QUICK_BUTTONS,
       settings: initialSettings,
       speech: speech,
+      ai: ai,
       onChange: render
     });
+
+    if (bridge && typeof bridge.onAiStatus === 'function') {
+      unsubscribeAiStatus = bridge.onAiStatus(applyAiStatus);
+    }
+    if (bridge && typeof bridge.getAiStatus === 'function') {
+      try {
+        applyAiStatus(await bridge.getAiStatus());
+      } catch (_error) {
+        // The header keeps its initial status until the next event.
+      }
+    }
 
     populateVoiceSelect();
     populateModelSelect();
@@ -370,7 +455,11 @@
     controller.refreshVoiceAvailability();
 
     window.addEventListener('beforeunload', function () {
-      if (controller) controller.stop();
+      if (controller) {
+        controller.stop();
+        controller.cancelPendingAi();
+      }
+      if (typeof unsubscribeAiStatus === 'function') unsubscribeAiStatus();
     });
   }
 

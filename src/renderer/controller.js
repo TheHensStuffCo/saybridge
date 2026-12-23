@@ -9,10 +9,15 @@
 
   const NO_VOICE_MESSAGE =
     'No Windows voices were found. Your sentence will still show in large text.';
+  const NO_SUGGESTIONS_MESSAGE =
+    'No suggestions. You can still use your own words.';
+  const AI_OFF_MESSAGE =
+    'AI is off. You can still use your own words.';
 
   function createController(options) {
     const quickButtons = options.quickButtons || [];
     const speech = options.speech;
+    const ai = options.ai || null;
     const clock = options.clock || function () { return Date.now(); };
     const onChange = options.onChange || function () {};
     const settings = Object.assign({}, options.settings);
@@ -24,14 +29,17 @@
       aiNotice: '',
       spokenText: '',
       lastSentence: '',
-      voiceNotice: ''
+      voiceNotice: '',
+      undoStack: []
     };
 
     const lastPress = new Map();
+    let nextRequestId = 0;
+    let activeRequestId = 0;
 
     function aiPlaceholder() {
       if (!settings.aiEnabled) return { text: 'AI is off.', state: 'off' };
-      return { text: 'AI is not included yet.', state: 'unavailable' };
+      return { text: 'Press Make sentences.', state: 'idle' };
     }
 
     function resetAiSlots() {
@@ -84,52 +92,155 @@
       return true;
     }
 
+    function cancelActiveAi() {
+      if (!activeRequestId) return;
+      const requestId = activeRequestId;
+      activeRequestId = 0;
+      if (ai && typeof ai.cancel === 'function') {
+        try {
+          ai.cancel(requestId);
+        } catch (_error) {
+          // The renderer still ignores any answer for this request.
+        }
+      }
+    }
+
     function resetAiArea() {
       resetAiSlots();
       state.aiNotice = '';
     }
 
-    function setText(value) {
-      const next = typeof value === 'string' ? value : '';
-      if (next === state.text) return;
+    function applyTextChange(next, keepUndoStack) {
+      if (next === state.text) return false;
+      cancelActiveAi();
+      if (!keepUndoStack) state.undoStack = [];
       state.text = next;
       resetAiArea();
       emit();
+      return true;
+    }
+
+    function setText(value) {
+      const next = typeof value === 'string' ? value : '';
+      if (next === state.text) return;
+      const appending = next.length > state.text.length && next.startsWith(state.text);
+      applyTextChange(next, appending);
     }
 
     function addWord(word) {
       if (!allowedPress('word:' + word)) return false;
-      const current = state.text;
-      const needsSpace = current.length > 0 && !/\s$/.test(current);
-      setText(current + (needsSpace ? ' ' : '') + word);
+      const before = state.text;
+      const needsSpace = before.length > 0 && !/\s$/.test(before);
+      const next = before + (needsSpace ? ' ' : '') + word;
+      cancelActiveAi();
+      state.undoStack.push({ before: before, after: next, word: word });
+      state.text = next;
+      resetAiArea();
+      emit();
       return true;
     }
 
     function undoWord() {
       if (!allowedPress('undo')) return false;
-      const next = state.text.replace(/\s+$/, '').replace(/\s*\S+$/, '');
-      setText(next);
+      let next = state.text;
+      const top = state.undoStack[state.undoStack.length - 1];
+      if (top && top.after === state.text) {
+        state.undoStack.pop();
+        next = top.before;
+      } else {
+        next = state.text.replace(/\s+$/, '').replace(/\s*\S+$/, '');
+      }
+      if (next === state.text) return false;
+      cancelActiveAi();
+      state.text = next;
+      resetAiArea();
+      emit();
       return true;
     }
 
     function clearText() {
       if (!allowedPress('clear')) return false;
-      setText('');
+      state.undoStack = [];
+      applyTextChange('', false);
       return true;
     }
 
-    function makeSentences() {
+    async function makeSentences() {
       if (!allowedPress('make')) return false;
-      if (!state.text.trim()) {
+      const source = state.text.trim();
+      if (!source) {
+        cancelActiveAi();
         resetAiArea();
         state.aiNotice = 'Type or press some words first.';
         emit();
         return false;
       }
-      resetAiArea();
-      state.aiNotice = 'Your exact words are ready above.';
+
+      if (!settings.aiEnabled) {
+        cancelActiveAi();
+        resetAiArea();
+        state.aiNotice = AI_OFF_MESSAGE;
+        emit();
+        return false;
+      }
+
+      cancelActiveAi();
+
+      if (!ai || typeof ai.suggest !== 'function') {
+        resetAiArea();
+        state.aiSlots = [0, 1, 2].map(function () {
+          return { text: 'No suggestion.', state: 'empty' };
+        });
+        state.aiNotice = NO_SUGGESTIONS_MESSAGE;
+        emit();
+        return false;
+      }
+
+      const requestId = ++nextRequestId;
+      activeRequestId = requestId;
+      state.aiSlots = [0, 1, 2].map(function () {
+        return { text: 'Thinking...', state: 'thinking' };
+      });
+      state.aiNotice = '';
       emit();
-      return true;
+
+      try {
+        const result = await ai.suggest(requestId, source);
+        if (activeRequestId !== requestId || state.text.trim() !== source) return false;
+        activeRequestId = 0;
+
+        const sentences =
+          result && result.ok && Array.isArray(result.sentences)
+            ? result.sentences.filter(function (item) {
+                return typeof item === 'string' && item.trim() !== '';
+              }).slice(0, 3)
+            : [];
+
+        if (sentences.length > 0) {
+          state.aiSlots = [0, 1, 2].map(function (_, index) {
+            return index < sentences.length
+              ? { text: sentences[index], state: 'ready' }
+              : { text: 'No suggestion.', state: 'empty' };
+          });
+          state.aiNotice = '';
+        } else {
+          state.aiSlots = [0, 1, 2].map(function () {
+            return { text: 'No suggestion.', state: 'empty' };
+          });
+          state.aiNotice = NO_SUGGESTIONS_MESSAGE;
+        }
+        emit();
+        return sentences.length > 0;
+      } catch (_error) {
+        if (activeRequestId !== requestId) return false;
+        activeRequestId = 0;
+        state.aiSlots = [0, 1, 2].map(function () {
+          return { text: 'No suggestion.', state: 'empty' };
+        });
+        state.aiNotice = NO_SUGGESTIONS_MESSAGE;
+        emit();
+        return false;
+      }
     }
 
     function speakSentence(sentence) {
@@ -162,7 +273,10 @@
         speakSentence(exact);
         return true;
       }
-      return false;
+      const slot = state.aiSlots[index - 1];
+      if (!slot || slot.state !== 'ready') return false;
+      speakSentence(slot.text);
+      return true;
     }
 
     function sayAgain() {
@@ -202,13 +316,21 @@
           if (patch[key] !== settings[key]) {
             settings[key] = patch[key];
             changed = true;
-            if (key === 'aiEnabled') aiChanged = true;
+            if (key === 'aiEnabled' || key === 'aiModel') aiChanged = true;
           }
         }
       });
-      if (aiChanged) resetAiArea();
+      if (aiChanged) {
+        cancelActiveAi();
+        resetAiArea();
+        if (!settings.aiEnabled) state.aiNotice = AI_OFF_MESSAGE;
+      }
       if (changed) emit();
       return getSnapshot();
+    }
+
+    function cancelPendingAi() {
+      cancelActiveAi();
     }
 
     resetAiSlots();
@@ -225,7 +347,8 @@
       sayAgain,
       stop,
       refreshVoiceAvailability,
-      updateSettings
+      updateSettings,
+      cancelPendingAi
     };
   }
 

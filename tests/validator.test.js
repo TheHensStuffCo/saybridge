@@ -171,6 +171,24 @@ const FINISH_OWN_CASES = [
   { expect: 'KEEP', source: 'no salt', candidate: 'Please, no salt.' }
 ];
 
+const FINAL_REQUIRED_CASES = [
+  {
+    expect: 'DISCARD',
+    source: 'grandmother wants physiotherapy appointments cancelled because transportation arrangements changed',
+    candidate: 'Grandmother wants physiotherapy appointments cancelled because transportation arrangements changed.'
+  },
+  { expect: 'KEEP', source: 'Could you please help me get to the bathroom before my medicine', candidate: 'Could you please help me get to the bathroom before my medicine?' },
+  { expect: 'DISCARD', source: 'no hospital', candidate: 'No please take me to the hospital.' },
+  { expect: 'KEEP', source: 'no hospital', candidate: 'No hospital for me, please.' },
+  { expect: 'KEEP', source: 'no', candidate: 'No, thank you.' }
+];
+
+const FINAL_OWN_CASES = [
+  { expect: 'DISCARD', source: 'no', candidate: 'No please.' },
+  { expect: 'KEEP', source: 'no visitors', candidate: 'No visitors, please.' },
+  { expect: 'DISCARD', source: 'no medicine', candidate: 'No please bring my medicine.' }
+];
+
 function checkCase(item) {
   const result = validator.validateCandidates(item.source, [item.candidate]);
   const outcome = result.kept.length === 1 ? 'KEEP' : 'DISCARD';
@@ -205,6 +223,34 @@ test('4 finishing audit examples for added on and no plus a person word are clas
 
 test('15 finishing made-up cases cover the day/weekend on exception and no plus a person word', () => {
   for (const item of FINISH_OWN_CASES) checkCase(item);
+});
+
+test('finishing required cases cover the 65-character limit, the sample sentence, and no followed by please', () => {
+  for (const item of FINAL_REQUIRED_CASES) checkCase(item);
+});
+
+test('finishing own cases cover no followed by please without blocking ordinary no sentences', () => {
+  for (const item of FINAL_OWN_CASES) checkCase(item);
+});
+
+test('a sentence over 65 characters is discarded with the exact reason too long to show', () => {
+  const result = validator.validateCandidates(
+    'grandmother wants physiotherapy appointments cancelled because transportation arrangements changed',
+    ['Grandmother wants physiotherapy appointments cancelled because transportation arrangements changed.']
+  );
+  assert.equal(result.kept.length, 0);
+  assert.ok(result.details[0].reasons.some((reason) => reason.code === 'too_long_to_show' && reason.message === 'too long to show'));
+});
+
+test('the 64-character bathroom sentence is not discarded for length', () => {
+  const candidate = 'Could you please help me get to the bathroom before my medicine?';
+  assert.equal(candidate.length, 64);
+  const result = validator.validateCandidates(
+    'Could you please help me get to the bathroom before my medicine',
+    [candidate]
+  );
+  assert.equal(result.kept.length, 1);
+  assert.equal(result.details[0].reasons.some((reason) => reason.code === 'too_long_to_show'), false);
 });
 
 test('each discard rule produces its own reason code', () => {

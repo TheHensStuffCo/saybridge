@@ -463,25 +463,10 @@ html[data-text-size="32"] .word-grid {
   color: var(--spoken-text);
 }
 
-.speech-panel.is-scrollable {
-  align-items: start;
+.spoken.is-scrollable {
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
-}
-
-.speech-panel.is-scrollable .speech-copy {
-  height: auto;
-  overflow: visible;
-}
-
-.speech-panel.is-scrollable .spoken {
-  flex: 0 0 auto;
-  overflow: visible;
-}
-
-.speech-panel.is-scrollable .speech-actions {
-  align-self: start;
 }
 
 .speech-copy {

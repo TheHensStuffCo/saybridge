@@ -70,7 +70,7 @@ const NEGATIVE_WORDS = new Set([
   'neither', 'nor', 'nope', 'nay'
 ]);
 
-const NO_SUBJECT_PRONOUNS = new Set(['i', 'you', 'he', 'she', 'we', 'they', 'it']);
+const NO_DIRECT_FOLLOW_WORDS = new Set(['i', 'you', 'he', 'she', 'we', 'they', 'it', 'please']);
 const DAY_NAMES = new Set([
   'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
 ]);
@@ -631,11 +631,11 @@ function isAllowedAddedOn(tokens, index) {
   return next === 'the' && tokens[index + 2] === 'weekend';
 }
 
-function hasNoSubjectPronoun(candidateText, reasons) {
+function hasBadNoFollow(candidateText, reasons) {
   const tokens = commaAwareTokens(candidateText);
   for (let i = 0; i < tokens.length - 1; i += 1) {
-    if (tokens[i] === 'no' && NO_SUBJECT_PRONOUNS.has(tokens[i + 1])) {
-      collectReason(reasons, 'no_pronoun', 'no is followed directly by a person word');
+    if (tokens[i] === 'no' && NO_DIRECT_FOLLOW_WORDS.has(tokens[i + 1])) {
+      collectReason(reasons, 'no_follow', 'no is followed directly by a person word or please');
       return;
     }
   }
@@ -776,6 +776,9 @@ function validateCandidates(sourceText, rawCandidates) {
     } else if (count < 2 && hasPlainStructure(text)) {
       reasons.push({ code: 'not_plain', message: 'not a plain sentence' });
     }
+    if (text.length > 65) {
+      reasons.push({ code: 'too_long_to_show', message: 'too long to show' });
+    }
 
     const candidateNegativeCount = negativeCount(text);
     if (candidateNegativeCount !== sourceNegativeCount) {
@@ -841,7 +844,7 @@ function validateCandidates(sourceText, rawCandidates) {
     }
 
     hasBadNegativeGap(raw, text, requiredWords, reasons);
-    hasNoSubjectPronoun(text, reasons);
+    hasBadNoFollow(text, reasons);
     exactOnlyWordChanged(candidateTokens, sourceTokens, reasons);
     requiredAuxChanged(candidateTokens, sourceTokens, reasons);
 

@@ -145,7 +145,7 @@ test('layout CSS locks the outer window and scrolls only the workspace', () => {
   assert.match(css, /html\[data-text-size="32"\] \.word-grid/);
 });
 
-test('choice buttons size from a 12-word sample, stay fixed without AI scrolling, and allow only exact words and Speaking to scroll', () => {
+test('choice buttons size from a 12-word sample, stay fixed without AI scrolling, and allow only exact words and the spoken sentence to scroll', () => {
   assert.match(css, /--choice-height:\s*132px/);
   assert.match(css, /--speech-height:\s*calc\(var\(--base\) \* 6\)/);
   assert.match(css, /\.choice-list\s*\{[^}]*grid-template-rows:\s*repeat\(4,\s*var\(--choice-height\)\)/s);
@@ -154,17 +154,33 @@ test('choice buttons size from a 12-word sample, stay fixed without AI scrolling
   assert.match(css, /\.choice\.is-scrollable\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(css, /\.choice\.is-scrollable \.choice-text/s);
   assert.match(css, /\.speech-panel\s*\{[^}]*height:\s*var\(--speech-height\)/s);
+  assert.match(css, /\.speech-panel\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(css, /\.spoken\s*\{[^}]*overflow:\s*hidden/s);
-  assert.match(css, /\.speech-panel\.is-scrollable\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.spoken\.is-scrollable\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.equal(/\.speech-panel\.is-scrollable/.test(css), false);
   assert.match(appJs, /CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine\?'/);
   assert.match(appJs, /updateChoiceHeight\(\)/);
   assert.match(appJs, /fitChoiceText\(parts\.button, parts\.text, 28, index === 0\)/);
   assert.match(appJs, /fitSpokenSentence\(\)/);
-  assert.match(appJs, /panel\.classList\.add\('is-scrollable'\)/);
+  assert.match(appJs, /element\.classList\.add\('is-scrollable'\)/);
+  assert.equal(/panel\.classList\.add\('is-scrollable'\)/.test(appJs), false);
   assert.match(html, /class="long-heading"/);
   assert.match(html, /class="short-heading"/);
   assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.layout \.hint\s*\{[^}]*display:\s*none/s);
   assert.match(css, /@media \(max-height: 780px\)[\s\S]*?\.short-heading\s*\{[^}]*display:\s*inline/s);
+});
+
+test('an AI sentence that still does not fit at 28 px becomes No suggestion and is disabled, then is rechecked', () => {
+  assert.match(appJs, /index > 0 && choice\.state === 'ready' && !fits/);
+  assert.match(appJs, /parts\.text\.textContent = 'No suggestion\.'/);
+  assert.match(appJs, /parts\.button\.dataset\.state = 'empty'/);
+  assert.match(appJs, /parts\.button\.disabled = true/);
+  assert.match(appJs, /parts\.button\.dataset\.suppressed = 'true'/);
+  assert.match(appJs, /button\.dataset\.suppressed === 'true'\) return/);
+  assert.match(appJs, /currentState\.choices\.forEach\(function \(choice, index\)/);
+  assert.match(appJs, /setChoiceAppearance\(parts, choice\)/);
+  assert.match(appJs, /window\.addEventListener\('resize', fitAllText\)/);
+  assert.match(appJs, /document\.documentElement\.dataset\.textSize = String\(settings\.textSize\)/);
 });
 
 test('full headings stay accessible and small-window Settings stays at least 64 px', () => {

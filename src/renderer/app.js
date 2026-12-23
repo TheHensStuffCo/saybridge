@@ -49,6 +49,7 @@
   const choiceElements = [];
   const CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine?';
   let choiceProbe = null;
+  let currentState = null;
 
   function createButton(label, className, onClick) {
     const button = document.createElement('button');
@@ -96,10 +97,9 @@
   }
 
   function fitSpokenSentence() {
-    const panel = elements.speechPanel;
     const element = elements.spokenSentence;
-    if (!panel || !element) return;
-    panel.classList.remove('is-scrollable');
+    if (!element) return;
+    element.classList.remove('is-scrollable');
     element.style.fontSize = '';
     let size = parseFloat(window.getComputedStyle(element).fontSize);
     if (!Number.isFinite(size)) return;
@@ -112,15 +112,43 @@
       element.style.fontSize = size + 'px';
     }
     if (element.scrollHeight > element.clientHeight + 1) {
-      panel.classList.add('is-scrollable');
+      element.classList.add('is-scrollable');
     }
+  }
+
+  function setChoiceAppearance(parts, choice) {
+    parts.label.textContent = choice.label;
+    parts.text.textContent = choice.text;
+    parts.button.dataset.state = choice.state;
+    parts.button.disabled = choice.state !== 'ready';
+    delete parts.button.dataset.suppressed;
+    const ariaLabel =
+      choice.state === 'ready'
+        ? choice.label + '. ' + choice.text + ' Press to speak.'
+        : choice.label + '. ' + choice.text;
+    parts.button.setAttribute('aria-label', ariaLabel);
   }
 
   function fitAllText() {
     updateChoiceHeight();
     updateChoiceHeight();
+    if (!currentState) return;
+    currentState.choices.forEach(function (choice, index) {
+      const parts = choiceElements[index];
+      if (parts) setChoiceAppearance(parts, choice);
+    });
     choiceElements.forEach(function (parts, index) {
-      fitChoiceText(parts.button, parts.text, 28, index === 0);
+      const choice = currentState.choices[index];
+      if (!choice) return;
+      const fits = fitChoiceText(parts.button, parts.text, 28, index === 0);
+      if (index > 0 && choice.state === 'ready' && !fits) {
+        parts.text.textContent = 'No suggestion.';
+        parts.button.dataset.state = 'empty';
+        parts.button.disabled = true;
+        parts.button.dataset.suppressed = 'true';
+        parts.button.setAttribute('aria-label', choice.label + '. No suggestion.');
+        fitChoiceText(parts.button, parts.text, 28, false);
+      }
     });
     fitSpokenSentence();
   }
@@ -137,26 +165,13 @@
 
   function render(state) {
     const settings = state.settings;
+    currentState = state;
     document.documentElement.dataset.textSize = String(settings.textSize);
     document.documentElement.dataset.contrast = settings.highContrast ? 'high' : 'normal';
 
     if (elements.wordsInput.value !== state.text) {
       elements.wordsInput.value = state.text;
     }
-
-    state.choices.forEach(function (choice, index) {
-      const parts = choiceElements[index];
-      if (!parts) return;
-      parts.label.textContent = choice.label;
-      parts.text.textContent = choice.text;
-      parts.button.dataset.state = choice.state;
-      parts.button.disabled = choice.state !== 'ready';
-      const ariaLabel =
-        choice.state === 'ready'
-          ? choice.label + '. ' + choice.text + ' Press to speak.'
-          : choice.label + '. ' + choice.text;
-      parts.button.setAttribute('aria-label', ariaLabel);
-    });
 
     elements.aiNotice.textContent = state.aiNotice;
     elements.spokenSentence.textContent = state.spokenText || 'Nothing yet';
@@ -209,6 +224,7 @@
       button.appendChild(label);
       button.appendChild(text);
       button.addEventListener('click', function () {
+        if (button.dataset.suppressed === 'true') return;
         if (controller) controller.pressChoice(index);
       });
       elements.choiceList.appendChild(button);

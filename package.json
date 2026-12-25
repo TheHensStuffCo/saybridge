@@ -2,6 +2,7 @@
   "name": "saybridge",
   "version": "0.2.1",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Assistive speech app that turns a few words into a spoken sentence.",
   "author": {
     "name": "The HensStuff Co",
@@ -33,6 +34,7 @@
       "src/**/*",
       "data/**/*",
       "package.json",
+      "LICENSE",
       "data/english-words-LICENSE.txt"
     ],
     "win": {

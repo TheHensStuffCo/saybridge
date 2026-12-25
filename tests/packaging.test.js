@@ -28,6 +28,7 @@ test('package metadata and the pinned builder are exact for the 0.2.1 trial', ()
     email: 'devrequest@thekacklinghens.com'
   });
   assert.equal(packageJson.private, true);
+  assert.equal(packageJson.license, 'AGPL-3.0-only');
   assert.equal(packageJson.devDependencies.electron, '45.8.2');
   assert.equal(packageJson.devDependencies['electron-builder'], '26.18.0');
   assert.equal(packageJson.dependencies, undefined);
@@ -64,14 +65,15 @@ test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts 
   assert.equal(/electron-updater|sentry|telemetry/i.test(read('package.json')), false);
 });
 
-test('packaging includes only src, data, package.json and the word-list license in app.asar', () => {
+test('packaging includes only src, data, package.json, LICENSE and the word-list license in app.asar', () => {
   const files = packageJson.build.files;
   assert.ok(files.includes('src/**/*'));
   assert.ok(files.includes('data/**/*'));
   assert.ok(files.includes('package.json'));
+  assert.ok(files.includes('LICENSE'));
   assert.ok(files.includes('data/english-words-LICENSE.txt'));
   for (const entry of files) {
-    assert.match(entry, /^(src\/|data\/|package\.json$)/);
+    assert.match(entry, /^(src\/|data\/|package\.json$|LICENSE$)/);
   }
   assert.equal(files.some((entry) => /tests|scripts|README|build|screenshots/i.test(entry)), false);
   assert.match(read('.gitignore'), /^dist\/$/m);
@@ -79,6 +81,20 @@ test('packaging includes only src, data, package.json and the word-list license 
   assert.match(readme, /Settings stay in `%APPDATA%\\Saybridge`/);
   assert.match(readme, /Uninstalling Saybridge leaves Ollama and its downloaded models untouched/);
   assert.match(readme, /not code-signed/);
+});
+
+test('the full AGPL-3.0-only license and public repository documents are present', () => {
+  const license = read('LICENSE');
+  assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE/);
+  assert.match(license, /Version 3, 19 November 2007/);
+  assert.match(license, /<https:\/\/www\.gnu\.org\/licenses\/>\.\s*$/);
+  assert.ok(license.length > 30000);
+  assert.match(readme, /Not a medical device\. Do not rely on it to call for help in an emergency\./);
+  assert.match(readme, /A Windows download is not available yet, because the installer is not signed yet\./);
+  assert.equal(readme.includes('This version is local-only and is not published.'), false);
+  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.2\.1\r?\n/);
+  assert.match(read('SECURITY.md'), /Report a vulnerability/);
+  assert.match(read('docs/release-notes/v0.2.1.md'), /trial version/i);
 });
 
 test('the original speech-bubble bridge icon exists at Windows icon sizes including 16 px', () => {

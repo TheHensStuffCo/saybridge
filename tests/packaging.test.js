@@ -118,3 +118,11 @@ test('the original speech-bubble bridge icon exists at Windows icon sizes includ
   assert.equal(png.readUInt32BE(16), 256);
   assert.equal(png.readUInt32BE(20), 256);
 });
+
+test('the test script is exactly node --test', () => {
+  assert.equal(packageJson.scripts.test, 'node --test');
+});
+
+test('.gitattributes contains the eol=lf line', () => {
+  assert.match(read('.gitattributes'), /^\* text=auto eol=lf$/m);
+});

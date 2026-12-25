@@ -2,7 +2,7 @@
 
 Saybridge is a local Windows 11 desktop app for adults who know what they want to say but have trouble speaking. The person enters or presses a few words, chooses a sentence, and the PC speaks it with a local Windows voice.
 
-The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com. The About line includes `Trial version 0.2.0`, read from `package.json`.
+The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com. The About line includes `Trial version 0.2.1`, read from `package.json`.
 
 **Not a medical device. Do not rely on it to call for help in an emergency.**
 
@@ -24,7 +24,7 @@ Electron is pinned to `45.8.2` as a development dependency. `electron-builder` i
 npm run dist:win
 ```
 
-This builds `dist\Saybridge-Setup-0.2.0.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+This builds `dist\Saybridge-Setup-0.2.1.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
 
 The packaged `app.asar` contains only `src`, `data`, `package.json`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
 
@@ -48,7 +48,7 @@ Speech uses Electron's `speechSynthesis` with voices installed in Windows. Only 
 
 - Only the main process contacts Ollama, only at `127.0.0.1:11434`; redirects are not followed.
 - Cloud models are hidden and refused: any model with `remote_host` or `remote_model`, or `cloud` in its tag, is rejected, and the list is checked again before each request.
-- Setup checks Ollama every 5 seconds while the panel is open. Download uses only `POST /api/pull` at `127.0.0.1:11434` with the fixed model `qwen3:4b`, never sends `insecure`, blocks redirects, shows progress in the panel and AI status, keeps going when the panel is closed, cancels when the app quits, and can be resumed by pressing Download again. Prompt messages are shown for no internet, not enough disk space, Ollama stopped, and other errors. The browser is opened only by the main process and only to the fixed Ollama download address.
+- Opening the setup panel or pressing **Check again** asks Ollama and the model list again, even after Ready or an error. If Ollama stopped or the model is missing, the matching step is shown. If the model is already warmed up, the check does not warm it up again. Setup checks Ollama every 5 seconds while the panel is open; an automatic check keeps an error message except when the error was Ollama stopped and Ollama is running again. Download uses only `POST /api/pull` at `127.0.0.1:11434` with the fixed model `qwen3:4b`, never sends `insecure`, blocks redirects, shows progress in the panel and AI status, keeps going when the panel is closed, cancels when the app quits, and can be resumed by pressing Download again. Prompt messages are shown for no internet, not enough disk space, Ollama stopped, and other errors. If the download finishes but warm-up fails or times out, the panel says the model is downloaded but did not start in time; **Try again** only repeats the warm-up and does not start another download. The browser is opened only by the main process and only to the fixed Ollama download address.
 - Startup warm-up may wait up to 180 seconds. Pressing Make sentences during warm-up does not cancel the loading, and the status always leaves Loading when loading finishes or is cancelled. A sentence request stops after 30 seconds and shows: “No suggestions. You can still use your own words.”
 - Requests ask Ollama to disable thinking and return schema-shaped JSON. Every reply is checked; if `/api/chat` ignores the schema, the client switches to `/api/generate` and still checks the reply.
 - `keep_alive` is 60 minutes for warm-up and suggestion requests. The main process asks Ollama to unload the model when the app quits and cancels any active model download. The single-instance lock is released before that unload wait, so closing and immediately reopening the app opens again.

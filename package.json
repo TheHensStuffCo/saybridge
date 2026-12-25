@@ -1,6 +1,6 @@
 {
   "name": "saybridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Assistive speech app that turns a few words into a spoken sentence.",
   "author": {
@@ -54,7 +54,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Saybridge",
-      "uninstallDisplayName": "Saybridge 0.2.0",
+      "uninstallDisplayName": "Saybridge 0.2.1",
       "deleteAppDataOnUninstall": false
     }
   }

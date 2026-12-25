@@ -374,7 +374,9 @@
         ? 'Checking for Ollama...'
         : status === 'ollama_missing'
           ? 'Ollama is not found yet. Install it, then press Check again.'
-          : 'Ollama is running.';
+          : status === 'error' && latestSetupState.reason === 'ollama_stopped'
+            ? 'Ollama is not running. Open Ollama from the Start menu, then press Check again.'
+            : 'Ollama is running.';
     elements.setupModelState.textContent =
       status === 'checking'
         ? ''
@@ -409,7 +411,7 @@
       renderSetupState({ status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' });
     }
     try {
-      const state = await window.saybridge.checkAiSetup();
+      const state = await window.saybridge.checkAiSetup({ automatic: !showChecking });
       if (state) renderSetupState(state);
     } catch (_error) {
       renderSetupState({

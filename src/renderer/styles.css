@@ -719,6 +719,13 @@ html[data-text-size="32"] .word-grid {
   gap: 10px;
 }
 
+.setup-dialog .btn:disabled {
+  border-color: var(--border);
+  border-style: dashed;
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+}
+
 .setup-state,
 .setup-progress {
   font-weight: 600;

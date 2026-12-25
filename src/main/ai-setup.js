@@ -4,6 +4,8 @@ const { SETUP_MODEL, WARMUP_TIMEOUT_MS } = require('./ollama-client');
 
 const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download/windows';
 const SETUP_CHECK_TIMEOUT_MS = 5000;
+const WARMUP_FAILURE_MESSAGE =
+  'The AI model is downloaded, but it did not start in time. Press Try again.';
 
 function messageForFailure(reason) {
   if (reason === 'no_internet') {
@@ -34,6 +36,8 @@ function createAiSetupService(options) {
   let activePull = null;
   let warmingPromise = null;
   let warmingController = null;
+  let checkPromise = null;
+  let warmed = false;
 
   function getState() {
     return Object.assign({}, state);
@@ -68,16 +72,18 @@ function createAiSetupService(options) {
         return { ok: false, reason: 'cancelled', state: getState() };
       }
       if (warm && warm.ok) {
+        warmed = true;
         update({ status: 'ready', percent: 100, message: 'AI is ready.', reason: '' });
         return { ok: true, state: getState() };
       }
+      warmed = false;
       update({
         status: 'error',
-        percent: 0,
-        message: messageForFailure('other'),
-        reason: 'other'
+        percent: 100,
+        message: WARMUP_FAILURE_MESSAGE,
+        reason: 'warmup_failed'
       });
-      return { ok: false, reason: 'other', state: getState() };
+      return { ok: false, reason: 'warmup_failed', state: getState() };
     })();
 
     warmingPromise = promise;
@@ -88,10 +94,7 @@ function createAiSetupService(options) {
     }
   }
 
-  async function check() {
-    if (activePull || warmingPromise) return getState();
-    if (state.status === 'ready' || state.status === 'error') return getState();
-
+  async function runCheck(automatic) {
     let result;
     try {
       result = await client.listModels({ timeoutMs: checkTimeoutMs });
@@ -100,7 +103,15 @@ function createAiSetupService(options) {
     }
     if (activePull || warmingPromise) return getState();
 
+    if (automatic && state.status === 'error' && state.reason !== 'ollama_stopped') {
+      return getState();
+    }
+
     if (!result || !result.ok) {
+      warmed = false;
+      if (automatic && state.status === 'error' && state.reason === 'ollama_stopped') {
+        return getState();
+      }
       return update({
         status: 'ollama_missing',
         percent: 0,
@@ -109,6 +120,7 @@ function createAiSetupService(options) {
       });
     }
     if (!Array.isArray(result.models) || !result.models.includes(SETUP_MODEL)) {
+      warmed = false;
       return update({
         status: 'model_missing',
         percent: 0,
@@ -117,15 +129,57 @@ function createAiSetupService(options) {
       });
     }
 
+    if (warmed) {
+      if (
+        state.status === 'ready' &&
+        state.percent === 100 &&
+        state.message === 'AI is ready.' &&
+        state.reason === ''
+      ) {
+        return getState();
+      }
+      return update({ status: 'ready', percent: 100, message: 'AI is ready.', reason: '' });
+    }
+
     await warmUpAndReady();
     return getState();
+  }
+
+  async function check(options) {
+    const automatic = Boolean(options && options.automatic === true);
+    if (activePull || warmingPromise) return getState();
+    if (checkPromise) {
+      if (automatic) return checkPromise;
+      try {
+        await checkPromise;
+      } catch (_error) {
+        // A manual check still runs fresh after an earlier check fails.
+      }
+      if (activePull || warmingPromise) return getState();
+      return check({ automatic: false });
+    }
+
+    let promise;
+    promise = (async () => {
+      try {
+        return await runCheck(automatic);
+      } finally {
+        if (checkPromise === promise) checkPromise = null;
+      }
+    })();
+    checkPromise = promise;
+    return promise;
   }
 
   function startDownload() {
     if (activePull) return activePull.promise;
     if (warmingPromise) return warmingPromise;
+    if (state.status === 'error' && state.reason === 'warmup_failed') {
+      return warmUpAndReady();
+    }
 
     const controller = new AbortController();
+    warmed = false;
     const record = { controller, promise: null };
     activePull = record;
     update({ status: 'downloading', percent: 0, message: 'Downloading the AI model...', reason: '' });
@@ -215,6 +269,7 @@ module.exports = {
   SETUP_MODEL,
   OLLAMA_DOWNLOAD_URL,
   SETUP_CHECK_TIMEOUT_MS,
+  WARMUP_FAILURE_MESSAGE,
   messageForFailure,
   createAiSetupService
 };

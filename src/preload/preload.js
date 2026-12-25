@@ -11,7 +11,10 @@ contextBridge.exposeInMainWorld('saybridge', Object.freeze({
   suggest: (requestId, text) => ipcRenderer.invoke('ai:suggest', { requestId, text }),
   cancelAi: (requestId) => ipcRenderer.invoke('ai:cancel', { requestId }),
   getAiSetupState: () => ipcRenderer.invoke('ai:setup-state'),
-  checkAiSetup: () => ipcRenderer.invoke('ai:setup-check'),
+  checkAiSetup: (options) =>
+    ipcRenderer.invoke('ai:setup-check', {
+      automatic: Boolean(options && options.automatic)
+    }),
   startAiDownload: () => ipcRenderer.invoke('ai:setup-download'),
   cancelAiDownload: () => ipcRenderer.invoke('ai:setup-cancel'),
   openOllamaDownloadPage: () => ipcRenderer.invoke('ai:setup-open-download'),

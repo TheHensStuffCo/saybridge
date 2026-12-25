@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { createOllamaClient } = require('../src/main/ollama-client');
 const {
   SETUP_MODEL,
@@ -376,5 +378,215 @@ test('a redirect during pull is blocked and the other address is not contacted',
   } finally {
     await redirector.close();
     await outside.close();
+  }
+});
+
+test('every ready check asks Ollama again and does not warm up again while the model stays ready', async () => {
+  let installed = true;
+  let running = true;
+  let warmups = 0;
+  const server = await startFakeOllama((req, res) => {
+    if (!running) {
+      sendJson(res, { error: 'stopped' }, 503);
+      return;
+    }
+    if (req.url === '/api/tags') {
+      sendJson(res, { models: installed ? [{ name: 'qwen3:4b' }] : [] });
+      return;
+    }
+    if (req.url === '/api/generate') {
+      warmups += 1;
+      sendJson(res, { done: true });
+      return;
+    }
+    sendJson(res, {}, 404);
+  });
+  const client = createOllamaClient({ port: server.port, timeoutMs: 1000 });
+  const service = createAiSetupService({ client, checkTimeoutMs: 500, warmupTimeoutMs: 1000 });
+
+  try {
+    const first = await service.check();
+    assert.equal(first.status, 'ready');
+    assert.equal(warmups, 1);
+
+    const again = await service.check();
+    assert.equal(again.status, 'ready');
+    assert.equal(warmups, 1);
+
+    installed = false;
+    const missingModel = await service.check();
+    assert.equal(missingModel.status, 'model_missing');
+
+    installed = true;
+    const readyAgain = await service.check();
+    assert.equal(readyAgain.status, 'ready');
+    assert.equal(warmups, 2);
+
+    running = false;
+    const stopped = await service.check();
+    assert.equal(stopped.status, 'ollama_missing');
+    assert.ok(server.requests.filter((request) => request.url === '/api/tags').length >= 5);
+  } finally {
+    await server.close();
+  }
+});
+
+test('Check again after an error runs a fresh check and shows the true result', async () => {
+  let installed = false;
+  const server = await startFakeOllama((req, res) => {
+    if (req.url === '/api/tags') {
+      sendJson(res, { models: installed ? [{ name: 'qwen3:4b' }] : [] });
+      return;
+    }
+    if (req.url === '/api/pull') {
+      lines(res);
+      res.write(JSON.stringify({ error: 'lookup registry.ollama.ai: no such host' }) + '\n');
+      res.end();
+      return;
+    }
+    if (req.url === '/api/generate') {
+      sendJson(res, { done: true });
+      return;
+    }
+    sendJson(res, {}, 404);
+  });
+  const client = createOllamaClient({ port: server.port, timeoutMs: 1000 });
+  const service = createAiSetupService({ client, checkTimeoutMs: 500, warmupTimeoutMs: 1000 });
+
+  try {
+    const failed = await service.startDownload();
+    assert.equal(failed.state.status, 'error');
+    assert.equal(failed.state.reason, 'no_internet');
+
+    installed = true;
+    const checked = await service.check();
+    assert.equal(checked.status, 'ready');
+    assert.equal(checked.message, 'AI is ready.');
+  } finally {
+    await server.close();
+  }
+});
+
+test('automatic checks keep errors unless Ollama had stopped and is running again', async () => {
+  let installed = false;
+  let pullError = 'lookup registry.ollama.ai: no such host';
+  const server = await startFakeOllama((req, res) => {
+    if (req.url === '/api/tags') {
+      sendJson(res, { models: installed ? [{ name: 'qwen3:4b' }] : [] });
+      return;
+    }
+    if (req.url === '/api/pull') {
+      lines(res);
+      res.write(JSON.stringify({ error: pullError }) + '\n');
+      res.end();
+      return;
+    }
+    if (req.url === '/api/generate') {
+      sendJson(res, { done: true });
+      return;
+    }
+    sendJson(res, {}, 404);
+  });
+  const client = createOllamaClient({ port: server.port, timeoutMs: 1000 });
+  const service = createAiSetupService({ client, checkTimeoutMs: 500, warmupTimeoutMs: 1000 });
+
+  try {
+    const first = await service.startDownload();
+    assert.equal(first.state.status, 'error');
+    assert.equal(first.state.reason, 'no_internet');
+
+    installed = true;
+    const kept = await service.check({ automatic: true });
+    assert.equal(kept.status, 'error');
+    assert.equal(kept.reason, 'no_internet');
+    assert.match(kept.message, /No internet connection/);
+
+    pullError = 'connection refused';
+    const stopped = await service.startDownload();
+    assert.equal(stopped.state.status, 'error');
+    assert.equal(stopped.state.reason, 'ollama_stopped');
+
+    const recovered = await service.check({ automatic: true });
+    assert.equal(recovered.status, 'ready');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a warm-up timeout after download gives the downloaded message and Try again only warms up', async () => {
+  let warmupWorks = false;
+  let pullCount = 0;
+  let warmupCount = 0;
+  const server = await startFakeOllama((req, res) => {
+    if (req.url === '/api/tags') {
+      sendJson(res, { models: [{ name: 'qwen3:4b' }] });
+      return;
+    }
+    if (req.url === '/api/pull') {
+      pullCount += 1;
+      lines(res);
+      res.write(JSON.stringify({ status: 'success' }) + '\n');
+      res.end();
+      return;
+    }
+    if (req.url === '/api/generate') {
+      warmupCount += 1;
+      if (!warmupWorks) return;
+      sendJson(res, { done: true });
+      return;
+    }
+    sendJson(res, {}, 404);
+  });
+  const client = createOllamaClient({ port: server.port, timeoutMs: 1000 });
+  const service = createAiSetupService({ client, checkTimeoutMs: 500, warmupTimeoutMs: 120 });
+
+  try {
+    const failed = await service.startDownload();
+    assert.equal(failed.ok, false);
+    assert.equal(failed.state.status, 'error');
+    assert.equal(failed.state.reason, 'warmup_failed');
+    assert.equal(
+      failed.state.message,
+      'The AI model is downloaded, but it did not start in time. Press Try again.'
+    );
+    assert.equal(pullCount, 1);
+    assert.equal(warmupCount, 1);
+
+    warmupWorks = true;
+    const retried = await service.startDownload();
+    assert.equal(retried.ok, true);
+    assert.equal(retried.state.status, 'ready');
+    assert.equal(pullCount, 1);
+    assert.equal(warmupCount, 2);
+  } finally {
+    await server.close();
+  }
+});
+
+test('an Ollama-stopped error drives the not-running Step 1 message', async () => {
+  const server = await startFakeOllama((req, res) => {
+    if (req.url === '/api/pull') {
+      lines(res);
+      res.write(JSON.stringify({ error: 'connection refused' }) + '\n');
+      res.end();
+      return;
+    }
+    sendJson(res, { models: [] });
+  });
+  const client = createOllamaClient({ port: server.port, timeoutMs: 1000 });
+  const service = createAiSetupService({ client, checkTimeoutMs: 500, warmupTimeoutMs: 1000 });
+
+  try {
+    const result = await service.startDownload();
+    assert.equal(result.state.status, 'error');
+    assert.equal(result.state.reason, 'ollama_stopped');
+    assert.match(result.state.message, /Ollama stopped/);
+    const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'app.js'), 'utf8');
+    assert.match(
+      appSource,
+      /latestSetupState\.reason === 'ollama_stopped'\s*\?\s*'Ollama is not running\. Open Ollama from the Start menu, then press Check again\.'/
+    );
+  } finally {
+    await server.close();
   }
 });

@@ -292,10 +292,10 @@ function registerIpc() {
     return setupService ? setupService.getState() : { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
   });
 
-  ipcMain.handle('ai:setup-check', async (event) => {
+  ipcMain.handle('ai:setup-check', async (event, options) => {
     requireTrustedSender(event);
     if (!setupService) return { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
-    return setupService.check();
+    return setupService.check({ automatic: Boolean(options && options.automatic) });
   });
 
   ipcMain.handle('ai:setup-download', (event) => {

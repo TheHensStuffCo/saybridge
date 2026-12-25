@@ -16,9 +16,9 @@ const mainJs = read('src/main/main.js');
 const appJs = read('src/renderer/app.js');
 const readme = read('README.md');
 
-test('package metadata and the pinned builder are exact for the 0.2.0 trial', () => {
+test('package metadata and the pinned builder are exact for the 0.2.1 trial', () => {
   assert.equal(packageJson.name, 'saybridge');
-  assert.equal(packageJson.version, '0.2.0');
+  assert.equal(packageJson.version, '0.2.1');
   assert.equal(
     packageJson.description,
     'Assistive speech app that turns a few words into a spoken sentence.'
@@ -38,7 +38,7 @@ test('the About line reads Trial version from package.json through the main proc
   assert.match(mainJs, /const packageInfo = require\('\.\.\/\.\.\/package\.json'\)/);
   assert.match(mainJs, /version:\s*packageInfo\.version/);
   assert.match(appJs, /appInfo\.version \? 'Trial version ' \+ appInfo\.version : null/);
-  assert.match(readme, /Trial version 0\.2\.0/);
+  assert.match(readme, /Trial version 0\.2\.1/);
 });
 
 test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
@@ -56,7 +56,7 @@ test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts 
   assert.equal(build.nsis.createDesktopShortcut, true);
   assert.equal(build.nsis.createStartMenuShortcut, true);
   assert.equal(build.nsis.shortcutName, 'Saybridge');
-  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.0');
+  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.1');
   assert.equal(build.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(build.publish, []);
   assert.match(mainJs, /app\.setAppUserModelId\('HensStuffCo\.Saybridge'\)/);

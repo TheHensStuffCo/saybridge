@@ -237,6 +237,12 @@ test('AI setup UI, fixed setup model, fixed browser address, and local-only pull
   assert.ok(setupOpenAt > 0 && setupOpenAt < headerEnd && headerEnd < mainStart);
   assert.match(appJs, /window\.setInterval\(function \(\) \{ runSetupCheck\(false\); \}, 5000\)/);
   assert.match(appJs, /'Downloading: ' \+ percent \+ '%'/);
+  assert.match(appJs, /checkAiSetup\(\{ automatic: !showChecking \}\)/);
+  assert.match(mainJs, /setupService\.check\(\{ automatic: Boolean\(options && options\.automatic\) \}\)/);
+  assert.match(
+    css,
+    /\.setup-dialog \.btn:disabled\s*\{[^}]*border-color:\s*var\(--border\);[^}]*border-style:\s*dashed;[^}]*background:\s*var\(--disabled-bg\);[^}]*color:\s*var\(--disabled-text\);/s
+  );
 });
 
 test('the four fixed choice positions and the 24 word buttons are present', () => {

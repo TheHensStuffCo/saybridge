@@ -6,7 +6,9 @@ Saybridge is a local Windows 11 desktop app for adults who know what they want t
 
 ## Status
 
-Saybridge is an early trial version. A Windows download is not available yet, because the installer is not signed yet.
+Saybridge is an early trial version. The Windows download is on the [GitHub Releases page](https://github.com/TheHensStuffCo/saybridge/releases).
+
+The app and installer are code-signed with a Certum open source certificate. Windows may still show a warning at first, because the app is new. The publisher shown there starts with "Open Source Developer". `SHA256SUMS.txt` is on the release page to check the download.
 
 The About line includes `Trial version 0.2.2`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
 
@@ -38,7 +40,7 @@ The About line includes `Trial version 0.2.2`, read from `package.json`. The app
 - Speech depends on voices installed in Windows. The app does not install voices.
 - No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, or control of other apps.
 - A forced process kill cannot send the unload request; normal closing does.
-- This trial version is local-only. The Windows installer is not code-signed.
+- This trial version is local-only.
 
 ## How to report a problem
 
@@ -66,11 +68,13 @@ Electron is pinned to `45.8.2` as a development dependency. `electron-builder` i
 npm run dist:win
 ```
 
-This builds `dist\Saybridge-Setup-0.2.2.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+`npm run dist:win` makes an unsigned build at `dist\Saybridge-Setup-0.2.2.exe` with the pinned `electron-builder` version. It is an x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+
+The signed release is built locally into `dist-signed` with `scripts\electron-builder.signed.js`, which requires signing to succeed. `scripts\sign-release.ps1` checks the local certificate, builds the signed app, uninstaller, and installer, verifies their signatures, and writes `SHA256SUMS.txt`.
 
 The packaged `app.asar` contains only `src`, `data`, `package.json`, `LICENSE`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
 
-The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting. The installer is not code-signed, so Windows may show an unknown-publisher warning.
+The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting.
 
 ### Layout and behavior
 

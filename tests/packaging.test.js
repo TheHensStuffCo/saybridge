@@ -42,7 +42,7 @@ test('the About line reads Trial version from package.json through the main proc
   assert.match(readme, /Trial version 0\.2\.2/);
 });
 
-test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
+test('the default Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
   const build = packageJson.build;
   assert.equal(build.appId, 'HensStuffCo.Saybridge');
   assert.equal(build.productName, 'Saybridge');
@@ -81,7 +81,6 @@ test('packaging includes only src, data, package.json, LICENSE and the word-list
   assert.match(readme, /app\.asar/);
   assert.match(readme, /Settings stay in `%APPDATA%\\Saybridge`/);
   assert.match(readme, /Uninstalling Saybridge leaves Ollama and its downloaded models untouched/);
-  assert.match(readme, /not code-signed/);
 });
 
 test('the full AGPL-3.0-only license and public repository documents are present', () => {
@@ -91,11 +90,27 @@ test('the full AGPL-3.0-only license and public repository documents are present
   assert.match(license, /<https:\/\/www\.gnu\.org\/licenses\/>\.\s*$/);
   assert.ok(license.length > 30000);
   assert.match(readme, /Not a medical device\. Do not rely on it to call for help in an emergency\./);
-  assert.match(readme, /A Windows download is not available yet, because the installer is not signed yet\./);
+  assert.match(readme, /The Windows download is on the \[GitHub Releases page\]\(https:\/\/github\.com\/TheHensStuffCo\/saybridge\/releases\)\./);
+  assert.match(readme, /The app and installer are code-signed with a Certum open source certificate\./);
+  assert.match(readme, /Windows may still show a warning at first, because the app is new\./);
+  assert.match(readme, /The publisher shown there starts with "Open Source Developer"\./);
+  assert.match(readme, /`SHA256SUMS\.txt` is on the release page to check the download\./);
+  assert.match(readme, /`npm run dist:win` makes an unsigned build/);
+  assert.equal(readme.includes('not signed yet'), false);
+  assert.equal(readme.includes('not code-signed'), false);
+  assert.equal(readme.includes('unknown-publisher'), false);
+  assert.equal(readme.includes('GitHub build record'), false);
   assert.equal(readme.includes('This version is local-only and is not published.'), false);
   assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.2\.2\r?\n/);
   assert.match(read('SECURITY.md'), /Report a vulnerability/);
-  assert.match(read('docs/release-notes/v0.2.2.md'), /trial version/i);
+  assert.match(read('CHANGELOG.md'), /GitHub Releases page/);
+  assert.match(read('CHANGELOG.md'), /Certum open source certificate/);
+  assert.match(read('CHANGELOG.md'), /SHA256SUMS\.txt/);
+  const releaseNotes = read('docs/release-notes/v0.2.2.md');
+  assert.match(releaseNotes, /trial version/i);
+  assert.match(releaseNotes, /GitHub Releases page/);
+  assert.match(releaseNotes, /Certum open source certificate/);
+  assert.match(releaseNotes, /SHA256SUMS\.txt/);
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.1.md')), false);
   assert.match(readme, /Saybridge-Setup-0\.2\.2\.exe/);
 });

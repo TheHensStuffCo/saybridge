@@ -8,7 +8,7 @@ Saybridge is a local Windows 11 desktop app for adults who know what they want t
 
 Saybridge is an early trial version. A Windows download is not available yet, because the installer is not signed yet.
 
-The About line includes `Trial version 0.2.1`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+The About line includes `Trial version 0.2.2`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
 
 ## How it works
 
@@ -66,11 +66,11 @@ Electron is pinned to `45.8.2` as a development dependency. `electron-builder` i
 npm run dist:win
 ```
 
-This builds `dist\Saybridge-Setup-0.2.1.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+This builds `dist\Saybridge-Setup-0.2.2.exe` with the pinned `electron-builder` version. It is an unsigned x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
 
 The packaged `app.asar` contains only `src`, `data`, `package.json`, `LICENSE`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
 
-Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting. The installer is not code-signed, so Windows may show an unknown-publisher warning.
+The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting. The installer is not code-signed, so Windows may show an unknown-publisher warning.
 
 ### Layout and behavior
 

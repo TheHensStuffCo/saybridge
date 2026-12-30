@@ -16,9 +16,9 @@ const mainJs = read('src/main/main.js');
 const appJs = read('src/renderer/app.js');
 const readme = read('README.md');
 
-test('package metadata and the pinned builder are exact for the 0.2.1 trial', () => {
+test('package metadata and the pinned builder are exact for the 0.2.2 trial', () => {
   assert.equal(packageJson.name, 'saybridge');
-  assert.equal(packageJson.version, '0.2.1');
+  assert.equal(packageJson.version, '0.2.2');
   assert.equal(
     packageJson.description,
     'Assistive speech app that turns a few words into a spoken sentence.'
@@ -39,7 +39,7 @@ test('the About line reads Trial version from package.json through the main proc
   assert.match(mainJs, /const packageInfo = require\('\.\.\/\.\.\/package\.json'\)/);
   assert.match(mainJs, /version:\s*packageInfo\.version/);
   assert.match(appJs, /appInfo\.version \? 'Trial version ' \+ appInfo\.version : null/);
-  assert.match(readme, /Trial version 0\.2\.1/);
+  assert.match(readme, /Trial version 0\.2\.2/);
 });
 
 test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
@@ -57,7 +57,8 @@ test('the Windows build is an unsigned per-user x64 NSIS install with shortcuts 
   assert.equal(build.nsis.createDesktopShortcut, true);
   assert.equal(build.nsis.createStartMenuShortcut, true);
   assert.equal(build.nsis.shortcutName, 'Saybridge');
-  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.1');
+  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.2');
+  assert.equal(build.nsis.include, 'build/installer.nsh');
   assert.equal(build.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(build.publish, []);
   assert.match(mainJs, /app\.setAppUserModelId\('HensStuffCo\.Saybridge'\)/);
@@ -92,9 +93,11 @@ test('the full AGPL-3.0-only license and public repository documents are present
   assert.match(readme, /Not a medical device\. Do not rely on it to call for help in an emergency\./);
   assert.match(readme, /A Windows download is not available yet, because the installer is not signed yet\./);
   assert.equal(readme.includes('This version is local-only and is not published.'), false);
-  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.2\.1\r?\n/);
+  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.2\.2\r?\n/);
   assert.match(read('SECURITY.md'), /Report a vulnerability/);
-  assert.match(read('docs/release-notes/v0.2.1.md'), /trial version/i);
+  assert.match(read('docs/release-notes/v0.2.2.md'), /trial version/i);
+  assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.1.md')), false);
+  assert.match(readme, /Saybridge-Setup-0\.2\.2\.exe/);
 });
 
 test('the original speech-bubble bridge icon exists at Windows icon sizes including 16 px', () => {
@@ -125,4 +128,19 @@ test('the test script is exactly node --test', () => {
 
 test('.gitattributes contains the eol=lf line', () => {
   assert.match(read('.gitattributes'), /^\* text=auto eol=lf$/m);
+});
+
+test('the NSIS script removes only the unused updater installer and its empty folder', () => {
+  const nsh = read('build/installer.nsh');
+  const expectedDelete = 'Delete "$LOCALAPPDATA\\saybridge-updater\\installer.exe"';
+  const expectedRmDir = 'RMDir "$LOCALAPPDATA\\saybridge-updater"';
+  for (const macro of ['customInstall', 'customUnInstall']) {
+    const start = nsh.indexOf('!macro ' + macro);
+    assert.ok(start >= 0, `missing ${macro}`);
+    const end = nsh.indexOf('!macroend', start);
+    assert.ok(end > start, `missing end for ${macro}`);
+    const body = nsh.slice(start, end).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    assert.deepEqual(body, ['!macro ' + macro, expectedDelete, expectedRmDir]);
+  }
+  assert.equal(nsh.includes('/r'), false);
 });

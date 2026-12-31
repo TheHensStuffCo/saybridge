@@ -70,6 +70,10 @@ const NEGATIVE_WORDS = new Set([
   'neither', 'nor', 'nope', 'nay'
 ]);
 
+// "not breathe" means "I can't breathe", never "I do not want to breathe".
+const BODY_FUNCTION_WORDS = new Set(['breathe', 'breathing', 'swallow', 'swallowing']);
+const WISH_WORDS = new Set(['want', 'wants', 'wanted', 'like', 'likes', 'need', 'needs']);
+
 const NO_DIRECT_FOLLOW_WORDS = new Set(['i', 'you', 'he', 'she', 'we', 'they', 'it', 'please']);
 const DAY_NAMES = new Set([
   'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
@@ -738,6 +742,15 @@ function addedMainWords(text, sourceMainWords) {
   return added;
 }
 
+function addsWishToBodyFunction(candidateTokens, sourceTokens) {
+  return (
+    sourceTokens.some((token) => NEGATIVE_WORDS.has(token)) &&
+    sourceTokens.some((token) => BODY_FUNCTION_WORDS.has(token)) &&
+    !sourceTokens.some((token) => WISH_WORDS.has(token)) &&
+    candidateTokens.some((token) => WISH_WORDS.has(token))
+  );
+}
+
 function validateCandidates(sourceText, rawCandidates) {
   const source = typeof sourceText === 'string' ? sourceText.trim() : '';
   const requiredWords = mainWords(source);
@@ -790,6 +803,10 @@ function validateCandidates(sourceText, rawCandidates) {
         code: 'negative_scope',
         message: 'changes which word the negative applies to'
       });
+    }
+
+    if (addsWishToBodyFunction(expandTokens(tokenize(text)), sourceTokens)) {
+      reasons.push({ code: 'added_wish', message: 'turns cannot into does not want to' });
     }
 
     const candidateNumbers = numberSignatures(text, requiredWords);

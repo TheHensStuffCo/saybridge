@@ -16,9 +16,9 @@ const mainJs = read('src/main/main.js');
 const appJs = read('src/renderer/app.js');
 const readme = read('README.md');
 
-test('package metadata and the pinned builder are exact for the 0.2.2 trial', () => {
+test('package metadata and the pinned builder are exact for the 0.3.0 trial', () => {
   assert.equal(packageJson.name, 'saybridge');
-  assert.equal(packageJson.version, '0.2.2');
+  assert.equal(packageJson.version, '0.3.0');
   assert.equal(
     packageJson.description,
     'Assistive speech app that turns a few words into a spoken sentence.'
@@ -39,7 +39,7 @@ test('the About line reads Trial version from package.json through the main proc
   assert.match(mainJs, /const packageInfo = require\('\.\.\/\.\.\/package\.json'\)/);
   assert.match(mainJs, /version:\s*packageInfo\.version/);
   assert.match(appJs, /appInfo\.version \? 'Trial version ' \+ appInfo\.version : null/);
-  assert.match(readme, /Trial version 0\.2\.2/);
+  assert.match(readme, /Trial version 0\.3\.0/);
 });
 
 test('the default Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
@@ -57,7 +57,7 @@ test('the default Windows build is an unsigned per-user x64 NSIS install with sh
   assert.equal(build.nsis.createDesktopShortcut, true);
   assert.equal(build.nsis.createStartMenuShortcut, true);
   assert.equal(build.nsis.shortcutName, 'Saybridge');
-  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.2.2');
+  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.3.0');
   assert.equal(build.nsis.include, 'build/installer.nsh');
   assert.equal(build.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(build.publish, []);
@@ -101,18 +101,19 @@ test('the full AGPL-3.0-only license and public repository documents are present
   assert.equal(readme.includes('unknown-publisher'), false);
   assert.equal(readme.includes('GitHub build record'), false);
   assert.equal(readme.includes('This version is local-only and is not published.'), false);
-  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.2\.2\r?\n/);
+  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.3\.0\r?\n/);
   assert.match(read('SECURITY.md'), /Report a vulnerability/);
   assert.match(read('CHANGELOG.md'), /GitHub Releases page/);
   assert.match(read('CHANGELOG.md'), /Certum open source certificate/);
   assert.match(read('CHANGELOG.md'), /SHA256SUMS\.txt/);
-  const releaseNotes = read('docs/release-notes/v0.2.2.md');
+  const releaseNotes = read('docs/release-notes/v0.3.0.md');
   assert.match(releaseNotes, /trial version/i);
   assert.match(releaseNotes, /GitHub Releases page/);
   assert.match(releaseNotes, /Certum open source certificate/);
   assert.match(releaseNotes, /SHA256SUMS\.txt/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.2.md')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.1.md')), false);
-  assert.match(readme, /Saybridge-Setup-0\.2\.2\.exe/);
+  assert.match(readme, /Saybridge-Setup-0\.3\.0\.exe/);
 });
 
 test('the original speech-bubble bridge icon exists at Windows icon sizes including 16 px', () => {

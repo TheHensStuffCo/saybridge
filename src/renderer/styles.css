@@ -280,6 +280,7 @@ h2 {
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
+  scroll-padding: 8px 0 84px;
 }
 
 .composer {
@@ -306,30 +307,59 @@ h2 {
   opacity: 1;
 }
 
+.word-tabs {
+  grid-column: 1 / -1;
+  padding: 7px 7px 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.btn.word-tab {
+  min-width: 0;
+  min-height: 64px;
+  padding: 4px;
+  font-size: max(20px, calc(var(--base) * 0.9));
+}
+
+.btn.word-tab[aria-pressed="true"],
+.btn.word-tab[aria-pressed="true"]:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+.btn.core-word {
+  background: var(--surface-2);
+}
+
 .word-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(104px, calc((100% - 40px) / 6)), 1fr));
   gap: 7px 8px;
 }
 
 html[data-text-size="24"] .word-grid {
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(112px, calc((100% - 40px) / 6)), 1fr));
 }
 
 html[data-text-size="26"] .word-grid {
-  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(122px, calc((100% - 40px) / 6)), 1fr));
 }
 
 html[data-text-size="28"] .word-grid {
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(132px, calc((100% - 40px) / 6)), 1fr));
 }
 
 html[data-text-size="30"] .word-grid {
-  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(142px, calc((100% - 40px) / 6)), 1fr));
 }
 
 html[data-text-size="32"] .word-grid {
-  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(152px, calc((100% - 40px) / 6)), 1fr));
 }
 
 .btn {
@@ -367,6 +397,11 @@ html[data-text-size="32"] .word-grid {
 }
 
 .composer-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 6px 0;
+  background: var(--surface);
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 0.72fr) minmax(0, 1.3fr);
   gap: 8px;
@@ -915,4 +950,8 @@ html[data-contrast="high"] .speech-panel button:focus {
   *::after {
     scroll-behavior: auto !important;
   }
+}
+
+@media (max-width: 1180px) {
+  .word-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

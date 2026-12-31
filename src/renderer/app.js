@@ -8,6 +8,7 @@
   const elements = {
     appName: document.getElementById('app-name'),
     quickButtons: document.getElementById('quick-buttons'),
+    wordTabs: document.getElementById('word-tabs'),
     wordButtons: document.getElementById('word-buttons'),
     wordsInput: document.getElementById('words-input'),
     undo: document.getElementById('undo'),
@@ -218,6 +219,25 @@
     updateSetupButtons();
   }
 
+  function addWordButton(word, className) {
+    const button = createButton(word, className, function () {
+      if (controller) controller.addWord(word);
+    });
+    button.dataset.word = word;
+    elements.wordButtons.appendChild(button);
+  }
+
+  function showWordSet(id) {
+    const set = constants.WORD_SETS.find(function (item) { return item.id === id; });
+    if (!set) return;
+    elements.wordButtons.textContent = '';
+    constants.CORE_WORDS.forEach(function (word) { addWordButton(word, 'btn word-btn core-word'); });
+    set.words.forEach(function (word) { addWordButton(word, 'btn word-btn'); });
+    Array.from(elements.wordTabs.children).forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.wordSet === id));
+    });
+  }
+
   function buildStaticControls() {
     constants.QUICK_BUTTONS.forEach(function (item) {
       const button = createButton(item.label, 'btn quick-btn', function () {
@@ -227,13 +247,12 @@
       elements.quickButtons.appendChild(button);
     });
 
-    constants.WORD_BUTTONS.forEach(function (word) {
-      const button = createButton(word, 'btn word-btn', function () {
-        if (controller) controller.addWord(word);
-      });
-      button.dataset.word = word;
-      elements.wordButtons.appendChild(button);
+    constants.WORD_SETS.forEach(function (set) {
+      const button = createButton(set.label, 'btn word-tab', function () { showWordSet(set.id); });
+      button.dataset.wordSet = set.id;
+      elements.wordTabs.appendChild(button);
     });
+    showWordSet(constants.WORD_SETS[0].id);
 
     for (let index = 0; index < 4; index += 1) {
       const button = document.createElement('button');

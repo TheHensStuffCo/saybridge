@@ -15,7 +15,16 @@ const PHRASES = [
   'you eat?',
   'TV loud',
   "don't want visitors",
-  'medicine already took'
+  'medicine already took',
+  'not breathe',
+  "can't breathe help",
+  'not swallow',
+  'want carrots',
+  'want watch TV',
+  'turn on light',
+  'need privacy',
+  'need print paper now',
+  'back pain help'
 ];
 
 function escapeCell(value) {

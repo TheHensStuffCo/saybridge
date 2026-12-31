@@ -146,7 +146,7 @@ test('layout CSS locks the outer window and scrolls only the workspace', () => {
   assert.match(css, /\.layout\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;/s);
   assert.match(css, /\.workspace\s*\{[^}]*overflow-y:\s*auto;/s);
   assert.match(css, /\.workspace\s*\{[^}]*overflow-x:\s*hidden;/s);
-  assert.match(css, /\.word-grid\s*\{[^}]*repeat\(auto-fit,\s*minmax\(104px,\s*1fr\)\)/s);
+  assert.match(css, /\.word-grid\s*\{[^}]*repeat\(auto-fit,\s*minmax\(max\(104px,\s*calc\(\(100% - 40px\) \/ 6\)\),\s*1fr\)\)/s);
   assert.match(css, /\.spoken\s*\{[^}]*font-size:\s*clamp\(40px,\s*calc\(var\(--base\) \* 2\.08\),\s*56px\)/s);
   assert.match(css, /html\[data-text-size="32"\] \.word-grid/);
 });
@@ -245,14 +245,24 @@ test('AI setup UI, fixed setup model, fixed browser address, and local-only pull
   );
 });
 
-test('the four fixed choice positions and the 24 word buttons are present', () => {
+test('the four fixed choice positions, core words, and eight word sets are present', () => {
   const constants = require('../src/shared/constants');
-  assert.equal(constants.WORD_BUTTONS.length, 24);
-  assert.deepEqual(constants.WORD_BUTTONS.slice(0, 16), [
-    'I', 'you', 'want', 'need', 'not', 'water',
-    'food', 'bathroom', 'tired', 'cold', 'hot', 'home',
-    'family', 'doctor', 'please', 'thank you'
+  assert.deepEqual([...constants.CORE_WORDS], [
+    'I', 'you', 'want', 'need', 'not', 'please',
+    'yes', 'no', 'more', 'help', 'now', 'later'
   ]);
+  assert.deepEqual(constants.WORD_SETS.map((set) => set.label), [
+    'Everyday', 'Breakfast', 'Lunch', 'Dinner', 'Hygiene', 'Living room', 'Office', 'Medical'
+  ]);
+  constants.WORD_SETS.forEach((set) => {
+    assert.equal(set.words.length, 12, set.label);
+    assert.equal(new Set([...constants.CORE_WORDS, ...set.words]).size, 24, set.label);
+  });
+  // The Everyday set plus the core words keeps every word button from 0.2.2.
+  assert.deepEqual([...constants.CORE_WORDS, ...constants.WORD_SETS[0].words].sort(), [
+    'I', 'you', 'want', 'need', 'not', 'water', 'food', 'bathroom', 'tired', 'cold', 'hot', 'home',
+    'family', 'doctor', 'please', 'thank you', 'help', 'pain', 'yes', 'no', 'more', 'now', 'later', 'medicine'
+  ].sort());
   assert.deepEqual(
     constants.QUICK_BUTTONS.map((item) => [item.label, item.sentence]),
     [
@@ -264,4 +274,16 @@ test('the four fixed choice positions and the 24 word buttons are present', () =
     ]
   );
   assert.match(appJs, /for \(let index = 0; index < 4; index \+= 1\)/);
+});
+
+test('word set tabs sit in the scrolling area and never change the text or speak', () => {
+  assert.match(html, /<div class="workspace">\s*<div id="word-tabs" class="word-tabs" role="group" aria-label="Word sets"><\/div>/);
+  const start = appJs.indexOf('function showWordSet(id)');
+  const end = appJs.indexOf('function buildStaticControls()');
+  assert.ok(start >= 0 && end > start);
+  const block = appJs.slice(start, end);
+  assert.match(block, /setAttribute\('aria-pressed'/);
+  assert.equal(/controller|speech|wordsInput|saveSettings/.test(block), false);
+  assert.match(css, /\.btn\.word-tab\s*\{[^}]*min-height:\s*64px/s);
+  assert.match(css, /\.composer-actions\s*\{[^}]*position:\s*sticky/s);
 });

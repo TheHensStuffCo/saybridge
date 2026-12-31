@@ -10,12 +10,12 @@ Saybridge is an early trial version. The Windows download is on the [GitHub Rele
 
 The app and installer are code-signed with a Certum open source certificate. Windows may still show a warning at first, because the app is new. The publisher shown there starts with "Open Source Developer". `SHA256SUMS.txt` is on the release page to check the download.
 
-The About line includes `Trial version 0.2.2`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+The About line includes `Trial version 0.3.0`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
 
 ## How it works
 
 - Always-visible quick buttons: Yes, No, Help, Pain, Wait. Pressing one speaks it immediately.
-- A large text box and 24 word buttons help build a sentence. **My exact words** is always the first choice, and exact words and quick buttons work without AI.
+- A large text box and eight tabs help build a sentence: each tab has the same 12 core words and 12 words for that activity. **My exact words** is always the first choice, and exact words and quick buttons work without AI.
 - With AI on, up to three checked local suggestions appear alongside the exact words. AI suggestions are optional.
 - Large Stop and Say again buttons, and a very large text area that shows the whole sentence being spoken.
 - Works by mouse, touch, or keyboard. Enter in the text box makes sentences and never speaks. The app speaks only after a sentence, quick button, or Say again is pressed.
@@ -68,7 +68,7 @@ Electron is pinned to `45.8.2` as a development dependency. `electron-builder` i
 npm run dist:win
 ```
 
-`npm run dist:win` makes an unsigned build at `dist\Saybridge-Setup-0.2.2.exe` with the pinned `electron-builder` version. It is an x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+`npm run dist:win` makes an unsigned build at `dist\Saybridge-Setup-0.3.0.exe` with the pinned `electron-builder` version. It is an x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
 
 The signed release is built locally into `dist-signed` with `scripts\electron-builder.signed.js`, which requires signing to succeed. `scripts\sign-release.ps1` checks the local certificate, builds the signed app, uninstaller, and installer, verifies their signatures, and writes `SHA256SUMS.txt`.
 
@@ -119,7 +119,7 @@ npm run check:model
 
 `npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers sentence examples, including 106 additional made-up examples, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, layout structure, packaging metadata and icon sizes, and fake-server AI setup tests for missing Ollama, missing model, progress, success, cancel, resume, stream errors, incomplete streams, refused model names, and the fixed browser address.
 
-`npm run check:model` sends 12 sample phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
+`npm run check:model` sends 21 sample phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
 
 ### Word list source
 

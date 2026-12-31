@@ -383,3 +383,15 @@ test('missing apostrophes are understood while ill and well stay ordinary words'
   assert.equal(validator.validateCandidates('cant sleep', ["I can't sleep."]).kept.length, 1);
   assert.equal(validator.validateCandidates('im cold', ['I am cold.']).kept.length, 1);
 });
+
+test('trouble breathing or swallowing never becomes not wanting to', () => {
+  const keptCount = (source, sentence) => validator.validateCandidates(source, [sentence]).kept.length;
+  assert.equal(keptCount('not breathe', 'I do not want to breathe.'), 0);
+  assert.equal(keptCount('no breathe', 'I do not want to breathe.'), 0);
+  assert.equal(keptCount("can't breathe", 'I do not want to breathe.'), 0);
+  assert.equal(keptCount('not swallow', 'I do not want to swallow.'), 0);
+  assert.equal(keptCount('not breathe', "I can't breathe."), 1);
+  assert.equal(keptCount("can't breathe help", "Help, I can't breathe!"), 1);
+  assert.equal(keptCount('not want swallow', 'I do not want to swallow.'), 1);
+  assert.equal(keptCount('not walk', 'I do not want to walk.'), 1);
+});

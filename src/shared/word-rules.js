@@ -17,7 +17,7 @@
 
   function normalizeWord(value) {
     if (typeof value !== 'string') return '';
-    return value.replace(/[\u2018\u2019]/g, "'").trim().replace(/ +/g, ' ');
+    return value.normalize('NFC').replace(/\u00a0/g, ' ').replace(/[\u2018\u2019]/g, "'").trim().replace(/ +/g, ' ');
   }
 
   function isCoreWord(word) {

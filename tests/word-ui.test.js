@@ -97,3 +97,93 @@ test('opening and saving the word dialog never touches the main text or AI', () 
   }
   assert.equal(/saveWords\([^)]*wordsInput/.test(appJs), false);
 });
+
+test('Escape is handled on keydown with repeat protection and shared cancel steps', () => {
+  assert.match(appJs, /addEventListener\('keydown', function \(event\) \{/);
+  const keydownStart = appJs.indexOf("elements.wordDialog.addEventListener('keydown'");
+  const cancelStart = appJs.indexOf("elements.wordDialog.addEventListener('cancel'", keydownStart);
+  assert.ok(keydownStart >= 0 && cancelStart > keydownStart);
+  const keydownBlock = appJs.slice(keydownStart, cancelStart);
+  assert.match(keydownBlock, /if \(event\.key !== 'Escape'\) return;/);
+  const preventIndex = keydownBlock.indexOf('event.preventDefault();');
+  const repeatIndex = keydownBlock.indexOf('if (event.repeat) return;');
+  const handlerIndex = keydownBlock.indexOf('handleWordDialogCancel();');
+  assert.ok(preventIndex >= 0 && repeatIndex > preventIndex && handlerIndex > repeatIndex);
+  const closeStart = appJs.indexOf("elements.wordDialog.addEventListener('close'", cancelStart);
+  assert.ok(closeStart > cancelStart);
+  const cancelBlock = appJs.slice(cancelStart, closeStart);
+  assert.match(cancelBlock, /event\.preventDefault\(\);/);
+  assert.match(cancelBlock, /handleWordDialogCancel\(\);/);
+  const handlerStart = appJs.indexOf('function handleWordDialogCancel()');
+  const saveStart = appJs.indexOf('async function saveWordDialog()', handlerStart);
+  assert.ok(handlerStart >= 0 && saveStart > handlerStart);
+  const handlerBlock = appJs.slice(handlerStart, saveStart);
+  assert.match(handlerBlock, /if \(!elements\.wordConfirm\.hidden\) \{\s*confirmWordKeepEditing\(\);\s*return;\s*\}/);
+  assert.match(handlerBlock, /requestCloseWordDialog\(\);/);
+});
+
+test('word dialog messages and question stay fixed and Saved stays live when empty', () => {
+  const bodyStart = html.indexOf('<div class="word-dialog-body">');
+  const statusStart = html.indexOf('<div class="word-dialog-status">');
+  const actionsStart = html.indexOf('<div class="word-dialog-actions">');
+  assert.ok(bodyStart >= 0 && statusStart > bodyStart && actionsStart > statusStart);
+  const bodyBlock = html.slice(bodyStart, statusStart);
+  const statusBlock = html.slice(statusStart, actionsStart);
+  for (const id of ['word-dialog-error', 'word-saved', 'word-confirm']) {
+    assert.equal(bodyBlock.includes('id="' + id + '"'), false, id);
+    assert.equal(statusBlock.includes('id="' + id + '"'), true, id);
+  }
+  assert.match(statusBlock, /<p id="word-saved"[^>]*><\/p>/);
+  assert.equal(/<p id="word-saved"[^>]*\bhidden\b/.test(statusBlock), false);
+  assert.equal(/wordSaved\.hidden/.test(appJs), false);
+  assert.match(appJs, /elements\.wordSaved\.textContent = '';/);
+  assert.match(css, /\.word-dialog-status\s*\{[^}]*flex:\s*0 0 auto;/s);
+  assert.match(css, /\.word-dialog-body\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /\.word-dialog-status > \*:not\(\[hidden\]\):not\(:empty\)\s*\{[^}]*margin:/s);
+  assert.match(css, /\.word-saved:empty\s*\{[^}]*height:\s*0;[^}]*margin:\s*0;/s);
+});
+
+test('the save question makes the background inert and always clears it when closed', () => {
+  assert.match(appJs, /wordDialogBody:\s*document\.querySelector\('\.word-dialog-body'\)/);
+  assert.match(appJs, /wordDialogActions:\s*document\.querySelector\('\.word-dialog-actions'\)/);
+  const hideStart = appJs.indexOf('function hideWordConfirm()');
+  const showStart = appJs.indexOf('function showWordConfirm(action)', hideStart);
+  const switchStart = appJs.indexOf('function switchWordTab(tabId)', showStart);
+  assert.ok(hideStart >= 0 && showStart > hideStart && switchStart > showStart);
+  const hideBlock = appJs.slice(hideStart, showStart);
+  const showBlock = appJs.slice(showStart, switchStart);
+  assert.match(hideBlock, /elements\.wordConfirm\.hidden = true;/);
+  assert.match(hideBlock, /elements\.wordDialogBody\.inert = false;/);
+  assert.match(hideBlock, /elements\.wordDialogActions\.inert = false;/);
+  assert.match(showBlock, /elements\.wordDialogBody\.inert = true;/);
+  assert.match(showBlock, /elements\.wordDialogActions\.inert = true;/);
+  assert.match(showBlock, /elements\.wordConfirm\.hidden = false;/);
+});
+
+test('focus returns to the tab button or the control that opened the question', () => {
+  assert.match(appJs, /let wordFocusBeforeConfirm = null;/);
+  const showStart = appJs.indexOf('function showWordConfirm(action)');
+  const switchStart = appJs.indexOf('function switchWordTab(tabId)', showStart);
+  const showBlock = appJs.slice(showStart, switchStart);
+  assert.match(showBlock, /const active = document\.activeElement;/);
+  assert.match(showBlock, /wordFocusBeforeConfirm =/);
+  const focusHelperStart = appJs.indexOf('function focusWordTabButton(tabId)');
+  const openStart = appJs.indexOf('function openWordDialog()', focusHelperStart);
+  assert.ok(focusHelperStart >= 0 && openStart > focusHelperStart);
+  assert.match(appJs.slice(focusHelperStart, openStart), /if \(button\) button\.focus\(\);/);
+  const confirmSaveStart = appJs.indexOf('async function confirmWordSave()');
+  const discardStart = appJs.indexOf('function confirmWordDiscard()', confirmSaveStart);
+  const keepStart = appJs.indexOf('function confirmWordKeepEditing()', discardStart);
+  const restoreStart = appJs.indexOf('function restoreOriginalWords()', keepStart);
+  assert.ok(confirmSaveStart >= 0 && discardStart > confirmSaveStart && keepStart > discardStart && restoreStart > keepStart);
+  const saveBlock = appJs.slice(confirmSaveStart, discardStart);
+  const discardBlock = appJs.slice(discardStart, keepStart);
+  const keepBlock = appJs.slice(keepStart, restoreStart);
+  assert.match(saveBlock, /switchWordTab\(action\.tabId\);\s*focusWordTabButton\(action\.tabId\);/);
+  assert.match(discardBlock, /switchWordTab\(action\.tabId\);\s*focusWordTabButton\(action\.tabId\);/);
+  assert.match(keepBlock, /const target = wordFocusBeforeConfirm;/);
+  assert.match(keepBlock, /target\.focus\(\);/);
+  assert.match(keepBlock, /if \(document\.activeElement === target\) return;/);
+  assert.match(keepBlock, /wordBoxes\[0\]\.focus\(\)/);
+  assert.match(keepBlock, /hideWordConfirm\(\);/);
+});

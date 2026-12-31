@@ -86,3 +86,14 @@ test('stored words ignore unknown tabs, wrong types, too many words, and broken 
   assert.deepEqual(rules.sanitizeStoredTabs([]), {});
   assert.deepEqual(rules.sanitizeStoredTabs({ everyday: Array(12).fill('') }), {});
 });
+
+test('word normalization uses NFC and turns non-breaking spaces into normal spaces', () => {
+  assert.equal(rules.normalizeWord('Jose\u0301'), 'Jos\u00e9');
+  const duplicate = rules.validateTabWords('everyday', ['Jos\u00e9', 'Jose\u0301']);
+  assert.equal(duplicate.ok, false);
+  assert.deepEqual(duplicate.errors, [{ index: 1, message: rules.DUPLICATE_MESSAGE }]);
+  const nonBreaking = rules.validateTabWords('everyday', ['Dr.\u00a0Pepper']);
+  assert.equal(nonBreaking.ok, true);
+  assert.deepEqual(nonBreaking.words, ['Dr. Pepper']);
+  assert.equal(rules.normalizeWord('Dr.\u00a0Pepper'), 'Dr. Pepper');
+});

@@ -13,6 +13,8 @@
     wordButtons: document.getElementById('word-buttons'),
     wordSettingsOpen: document.getElementById('word-settings-open'),
     wordDialog: document.getElementById('word-dialog'),
+    wordDialogBody: document.querySelector('.word-dialog-body'),
+    wordDialogActions: document.querySelector('.word-dialog-actions'),
     wordDialogTabs: document.getElementById('word-dialog-tabs'),
     wordFields: document.getElementById('word-fields'),
     wordDialogError: document.getElementById('word-dialog-error'),
@@ -95,6 +97,7 @@
   const wordErrors = [];
   let wordBaseline = [];
   let pendingWordAction = null;
+  let wordFocusBeforeConfirm = null;
 
   function createButton(label, className, onClick) {
     const button = document.createElement('button');
@@ -343,7 +346,6 @@
     elements.wordDialogError.textContent = '';
     elements.wordDialogError.hidden = true;
     elements.wordSaved.textContent = '';
-    elements.wordSaved.hidden = true;
   }
 
   function showWordValidationErrors(errors) {
@@ -390,10 +392,22 @@
 
   function hideWordConfirm() {
     elements.wordConfirm.hidden = true;
+    if (elements.wordDialogBody) elements.wordDialogBody.inert = false;
+    if (elements.wordDialogActions) elements.wordDialogActions.inert = false;
   }
 
   function showWordConfirm(action) {
+    const active = document.activeElement;
+    wordFocusBeforeConfirm =
+      active &&
+      active !== document.body &&
+      elements.wordDialog.contains(active) &&
+      !elements.wordConfirm.contains(active)
+        ? active
+        : null;
     pendingWordAction = action;
+    if (elements.wordDialogBody) elements.wordDialogBody.inert = true;
+    if (elements.wordDialogActions) elements.wordDialogActions.inert = true;
     elements.wordConfirm.hidden = false;
     elements.wordConfirmSave.focus();
   }
@@ -402,7 +416,13 @@
     if (!wordRules.isKnownTabId(tabId)) return;
     hideWordConfirm();
     pendingWordAction = null;
+    wordFocusBeforeConfirm = null;
     fillWordDialog(tabId);
+  }
+
+  function focusWordTabButton(tabId) {
+    const button = wordTabButtons.find(function (item) { return item.dataset.wordSet === tabId; });
+    if (button) button.focus();
   }
 
   function requestWordTabSwitch(tabId) {
@@ -419,6 +439,7 @@
     fillWordDialog(activeWordSetId);
     hideWordConfirm();
     pendingWordAction = null;
+    wordFocusBeforeConfirm = null;
     if (!elements.wordDialog.open) {
       if (typeof elements.wordDialog.showModal === 'function') elements.wordDialog.showModal();
       else elements.wordDialog.setAttribute('open', '');
@@ -431,6 +452,7 @@
   function closeWordDialog() {
     hideWordConfirm();
     pendingWordAction = null;
+    wordFocusBeforeConfirm = null;
     if (elements.wordDialog && elements.wordDialog.open) elements.wordDialog.close();
   }
 
@@ -440,6 +462,14 @@
       return;
     }
     closeWordDialog();
+  }
+
+  function handleWordDialogCancel() {
+    if (!elements.wordConfirm.hidden) {
+      confirmWordKeepEditing();
+      return;
+    }
+    requestCloseWordDialog();
   }
 
   async function saveWordDialog() {
@@ -474,13 +504,13 @@
     clearWordErrors();
     hideWordMessages();
     elements.wordSaved.textContent = 'Saved.';
-    elements.wordSaved.hidden = false;
     showWordSet(activeWordSetId);
     return true;
   }
 
   async function confirmWordSave() {
     const action = pendingWordAction;
+    wordFocusBeforeConfirm = null;
     hideWordConfirm();
     pendingWordAction = null;
     const saved = await saveWordDialog();
@@ -489,23 +519,39 @@
       closeWordDialog();
     } else if (action && action.type === 'tab') {
       switchWordTab(action.tabId);
+      focusWordTabButton(action.tabId);
     }
   }
 
   function confirmWordDiscard() {
     const action = pendingWordAction;
+    wordFocusBeforeConfirm = null;
     hideWordConfirm();
     pendingWordAction = null;
     if (action && action.type === 'close') {
       closeWordDialog();
     } else if (action && action.type === 'tab') {
       switchWordTab(action.tabId);
+      focusWordTabButton(action.tabId);
     }
   }
 
   function confirmWordKeepEditing() {
+    const target = wordFocusBeforeConfirm;
+    wordFocusBeforeConfirm = null;
     hideWordConfirm();
     pendingWordAction = null;
+    if (
+      target &&
+      target.isConnected &&
+      typeof target.focus === 'function' &&
+      elements.wordDialog.contains(target) &&
+      !target.hidden &&
+      !target.disabled
+    ) {
+      target.focus();
+      if (document.activeElement === target) return;
+    }
     if (wordBoxes.length) wordBoxes[0].focus();
   }
 
@@ -564,17 +610,20 @@
     elements.wordConfirmSave.addEventListener('click', confirmWordSave);
     elements.wordConfirmDiscard.addEventListener('click', confirmWordDiscard);
     elements.wordConfirmKeep.addEventListener('click', confirmWordKeepEditing);
+    elements.wordDialog.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      if (event.repeat) return;
+      handleWordDialogCancel();
+    });
     elements.wordDialog.addEventListener('cancel', function (event) {
       event.preventDefault();
-      if (!elements.wordConfirm.hidden) {
-        confirmWordKeepEditing();
-        return;
-      }
-      requestCloseWordDialog();
+      handleWordDialogCancel();
     });
     elements.wordDialog.addEventListener('close', function () {
       hideWordConfirm();
       pendingWordAction = null;
+      wordFocusBeforeConfirm = null;
       if (elements.wordSettingsOpen) elements.wordSettingsOpen.focus();
     });
   }

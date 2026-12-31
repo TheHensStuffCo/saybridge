@@ -10,7 +10,7 @@ Saybridge is an early trial version. The Windows download is on the [GitHub Rele
 
 The app and installer are code-signed with a Certum open source certificate. Windows may still show a warning at first, because the app is new. The publisher shown there starts with "Open Source Developer". `SHA256SUMS.txt` is on the release page to check the download.
 
-The About line includes `Trial version 0.3.0`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
+The About line includes `Trial version 0.4.0`, read from `package.json`. The app name, publisher, and contact are defined in `src/brand.js`. Publisher: The HensStuff Co · devrequest@thekacklinghens.com.
 
 ## How it works
 
@@ -20,19 +20,19 @@ The About line includes `Trial version 0.3.0`, read from `package.json`. The app
 - With AI on, up to three checked local suggestions appear alongside the exact words. AI suggestions are optional.
 - Large Stop and Say again buttons, and a very large text area that shows the whole sentence being spoken.
 - Works by mouse, touch, or keyboard. Enter in the text box makes sentences and never speaks. The app speaks only after a sentence, quick button, or Say again is pressed.
-- Settings for local Windows voice, speed, volume, text size, high contrast, AI on/off, AI model, and the repeated-press guard.
+- Settings for local Windows voice, speed, volume, text size, high contrast, AI on/off, and the repeated-press guard.
 
 ## What it needs
 
 - Windows 11.
 - A local Windows voice for speech. Voices installed in Windows are used; if no local voice exists, the app says so on screen and still shows the sentence in large text.
-- For AI suggestions: Ollama and the `qwen3:4b` model, about 2.5 GB. A new user can set up AI inside the app without a terminal: when Ollama is not running or `qwen3:4b` is missing, **Set up AI** opens a two-step panel. The first step opens the free Ollama download page at `https://ollama.com/download/windows` in the normal browser. The second step downloads only the fixed `qwen3:4b` model (about 2.5 GB) after the person presses **Download**. If Ollama is not running or the model is missing, quick buttons, exact words, and local speech still work.
+- For AI suggestions: about 3 GB of free disk space, the internet once, and a PC with 8 GB of memory or more. The AI engine is part of Saybridge. The first time Saybridge opens, it downloads its AI model (about 2.5 GB) by itself and shows the progress. The download can be paused, and it carries on from where it stopped after a lost connection or a restart. Quick buttons, exact words, and local speech work the whole time.
 
 ## Privacy
 
 - What the person types in the main box is not saved or sent over the internet.
 - Nothing typed in the main box or said is saved or logged. Settings are stored in `%APPDATA%\Saybridge\settings.json`. Custom word buttons are stored in `%APPDATA%\Saybridge\words.json`; that file holds only the words changed for each tab.
-- The internet is used only to download Ollama and the AI model. There is no cloud AI, accounts, telemetry, update checks, microphone, or saved history.
+- The internet is used only to download the AI model, once, from `huggingface.co`. Like any download, that shows the site the PC's internet address. There is no cloud AI, accounts, telemetry, update checks, microphone, or saved history.
 
 ## Limits
 
@@ -40,7 +40,7 @@ The About line includes `Trial version 0.3.0`, read from `package.json`. The app
 - The checks cannot catch every change of meaning, such as who did what to whom. Read a sentence before choosing it.
 - Speech depends on voices installed in Windows. The app does not install voices.
 - No microphone, cloned voices, picture symbols, eye tracking, phone version, saved history, network or cloud AI, or control of other apps.
-- A forced process kill cannot send the unload request; normal closing does.
+- Suggestions are slower on older PCs. The AI model uses about 3.5 GB of memory while Saybridge is open; turn AI off in Settings to free it.
 - This trial version is local-only.
 
 ## How to report a problem
@@ -61,7 +61,9 @@ npm install
 npm start
 ```
 
-Electron is pinned to `45.8.2` as a development dependency. `electron-builder` is pinned to `26.18.0` for the Windows installer. There are no runtime packages. The app uses Ollama only at `http://127.0.0.1:11434` with the default model `qwen3:4b`.
+Electron is pinned to `45.8.2` as a development dependency. `electron-builder` is pinned to `26.18.0` for the Windows installer. There are no runtime packages.
+
+To use AI in a copy that runs from source, first run `npm run get:engine`. It downloads fixed versions of the AI engine files into `vendor\engine` and checks each download with SHA-256.
 
 ### Windows installer
 
@@ -69,13 +71,13 @@ Electron is pinned to `45.8.2` as a development dependency. `electron-builder` i
 npm run dist:win
 ```
 
-`npm run dist:win` makes an unsigned build at `dist\Saybridge-Setup-0.3.0.exe` with the pinned `electron-builder` version. It is an x64 NSIS installer for the current user: it does not need administrator rights, creates Start menu and desktop shortcuts, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
+`npm run dist:win` makes an unsigned build at `dist\Saybridge-Setup-0.4.0.exe` with the pinned `electron-builder` version. It gets the AI engine first. The result is an x64 one-click NSIS installer for the current user: it asks no questions, does not need administrator rights, creates Start menu and desktop shortcuts, opens Saybridge when it finishes, and includes a normal uninstaller. The installer and app use the original speech-bubble-with-bridge icon; the same icon is used for the installed app and shortcuts.
 
-The signed release is built locally into `dist-signed` with `scripts\electron-builder.signed.js`, which requires signing to succeed. `scripts\sign-release.ps1` checks the local certificate, builds the signed app, uninstaller, and installer, verifies their signatures, and writes `SHA256SUMS.txt`.
+The signed release is built locally into `dist-signed` with `scripts\electron-builder.signed.js`, which requires signing to succeed. `scripts\sign-release.ps1` checks the local certificate, builds the signed app, AI engine, uninstaller, and installer, verifies their signatures, and writes `SHA256SUMS.txt`.
 
-The packaged `app.asar` contains only `src`, `data`, `package.json`, `LICENSE`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
+The AI engine is in `resources\engine`, with its licenses. The packaged `app.asar` contains only `src`, `data`, `package.json`, `LICENSE`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
 
-The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. It keeps `settings.json` and `words.json` in `%APPDATA%\Saybridge`. The app has no auto-update, tracking, or crash reporting.
+The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge also removes the downloaded AI model. It keeps `settings.json` and `words.json` in `%APPDATA%\Saybridge`. Installing a newer version keeps the AI model too. The app has no auto-update, tracking, or crash reporting.
 
 ### Layout and behavior
 
@@ -89,27 +91,25 @@ Speech uses Electron's `speechSynthesis` with voices installed in Windows. Only 
 
 ### Local AI and checks
 
-- Only the main process contacts Ollama, only at `127.0.0.1:11434`; redirects are not followed.
-- Cloud models are hidden and refused: any model with `remote_host` or `remote_model`, or `cloud` in its tag, is rejected, and the list is checked again before each request.
-- Opening the setup panel or pressing **Check again** asks Ollama and the model list again, even after Ready or an error. If Ollama stopped or the model is missing, the matching step is shown. If the model is already warmed up, the check does not warm it up again. Setup checks Ollama every 5 seconds while the panel is open; an automatic check keeps an error message except when the error was Ollama stopped and Ollama is running again.
-- Download uses only `POST /api/pull` at `127.0.0.1:11434` with the fixed model `qwen3:4b`, never sends `insecure`, blocks redirects, shows progress in the panel and AI status, keeps going when the panel is closed, cancels when the app quits, and can be resumed by pressing Download again. Prompt messages are shown for no internet, not enough disk space, Ollama stopped, and other errors.
-- If the download finishes but warm-up fails or times out, the panel says the model is downloaded but did not start in time; **Try again** only repeats the warm-up and does not start another download.
-- The browser is opened only by the main process and only to the fixed Ollama download address.
-- Startup warm-up may wait up to 180 seconds. Pressing Make sentences during warm-up does not cancel the loading, and the status always leaves Loading when loading finishes or is cancelled. A sentence request stops after 30 seconds and shows: “No suggestions. You can still use your own words.”
-- Requests ask Ollama to disable thinking and return schema-shaped JSON. Every reply is checked; if `/api/chat` ignores the schema, the client switches to `/api/generate` and still checks the reply.
-- `keep_alive` is 60 minutes for warm-up and suggestion requests. The main process asks Ollama to unload the model when the app quits and cancels any active model download. The single-instance lock is released before that unload wait, so closing and immediately reopening the app opens again.
+- The engine is `llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp), build b13874. The model is `Qwen3-4B-Q4_K_M.gguf`, published by Qwen under the Apache License 2.0.
+- The main process starts the engine without a window. It listens only on `127.0.0.1`, on a free port, and answers only requests that carry a random key made for that start. It runs in offline mode, without its web page and without logs. It stops when Saybridge closes, also after a crash.
+- The engine uses the graphics chip when it can. If that fails, Saybridge starts it again on the processor.
+- The model comes from one fixed address and version over HTTPS. Redirects are followed only to `huggingface.co` and `hf.co`. The file is used only after its size and SHA-256 match. It is stored in `%LOCALAPPDATA%\Saybridge\models`.
+- A download with no data for 30 seconds is started again from the same place. After several failures the panel says what is wrong and Saybridge tries again every minute. **Pause** stops the download until **Download** is pressed, also after a restart.
+- Starting may take up to 180 seconds. Words entered while the AI starts wait for it. A sentence request stops after 30 seconds and shows: “No suggestions. You can still use your own words.”
+- Requests ask for schema-shaped JSON, and every reply is checked.
 - Missing apostrophes such as `cant`, `im`, `ive`, `id`, `youre`, and `thats` are understood. `ill` and `well` are left as ordinary words.
 - The AI text is rendered as plain text with `textContent`, never as HTML.
 
 ### Sentence checks
 
-Each suggestion is checked in ordinary code. It is discarded if it adds or loses a negative or moves what the negative applies to; discards “no” followed directly by I, you, he, she, we, they, it, or please; puts a comma or more than small words, people words, or the allowed want/need/like/go/have/take/get/feel helpers between a negative and its word (except in “No, thank you.”); adds on, off, up, down, before, after, over, or under that the person did not enter, except that an added “on” is allowed right before a day name (Sunday to Saturday, with or without -s), weekend, weekends, or the weekend; adds or loses a question word, or adds or loses all, both, each, every, or, if, or because; adds or loses here, there, this, that, but, above, below, through, or around; drops an entered did, was, were, will, can, could, should, or must; changes a number, its order, or the main word after it; drops a main or direction/time word; drops or reorders people (with “thank you” not counting as “you”); adds a main word outside the fixed helper list; turns all or every into some; changes a word ending outside direct -s/-es/-ed/-ing, -y to -ies/-ied, doubled letters, or dropped final e, or turns a past form into a present one; repeats another choice; is over 12 words; is longer than 65 characters (reason: “too long to show”); or is not one plain sentence.
+Each suggestion is checked in ordinary code. It is discarded if it adds or loses a negative or moves what the negative applies to; turns “not breathe” or “not swallow” into anything other than not being able to; discards “no” followed directly by I, you, he, she, we, they, it, or please; puts a comma or more than small words, people words, or the allowed want/need/like/go/have/take/get/feel helpers between a negative and its word (except in “No, thank you.”); adds on, off, up, down, before, after, over, or under that the person did not enter, except that an added “on” is allowed right before a day name (Sunday to Saturday, with or without -s), weekend, weekends, or the weekend; adds or loses a question word, or adds or loses all, both, each, every, or, if, or because; adds or loses here, there, this, that, but, above, below, through, or around; drops an entered did, was, were, will, can, could, should, or must; changes a number, its order, or the main word after it; drops a main or direction/time word; drops or reorders people (with “thank you” not counting as “you”); adds a main word outside the fixed helper list; turns all or every into some; changes a word ending outside direct -s/-es/-ed/-ing, -y to -ies/-ied, doubled letters, or dropped final e, or turns a past form into a present one; repeats another choice; is over 12 words; is longer than 65 characters (reason: “too long to show”); or is not one plain sentence.
 
 ### Privacy and security
 
 - Nothing typed in the main box or said is saved or logged. Settings are stored in `%APPDATA%\Saybridge\settings.json`, and custom word buttons are stored in `%APPDATA%\Saybridge\words.json`; that file holds only the words changed for each tab.
 - No cloud, accounts, telemetry, update checks, microphone, or saved history.
-- Electron runs with context isolation, sandbox, Node off in the window, strict CSP (`connect-src 'none'`), sender checks on all IPC, denied navigation/new windows, denied permission requests, no spellchecker, and the AI origin locked to `127.0.0.1:11434` in the main process.
+- Electron runs with context isolation, sandbox, Node off in the window, strict CSP (`connect-src 'none'`), sender checks on all IPC, denied navigation/new windows, denied permission requests, no spellchecker, and the AI engine reachable only on this PC with a random key.
 
 ### Tests
 
@@ -118,9 +118,9 @@ npm test
 npm run check:model
 ```
 
-`npm test` uses a fake voice (no sound) and a fake local Ollama server; it never stops or changes your Ollama. The suite covers sentence examples, including 106 additional made-up examples, no speech without a press, quick buttons and exact words with Ollama unreachable on an unused port, stale AI answers after text changes, every discard rule, cloud-model refusal, the localhost-only address, redirect blocking, keep-alive/unload, timeout/cancel after a reply starts, settings privacy, layout structure, packaging metadata and icon sizes, and fake-server AI setup tests for missing Ollama, missing model, progress, success, cancel, resume, stream errors, incomplete streams, refused model names, and the fixed browser address.
+`npm test` uses a fake voice (no sound), a fake engine, and a small local download server. The suite covers sentence examples, including 106 additional made-up examples, no speech without a press, quick buttons and exact words without AI, stale AI answers after text changes, every discard rule, the engine address and key, starting again on the processor, timeout and cancel after a reply starts, resumed, damaged, and refused downloads, settings privacy, layout structure, packaging metadata, and icon sizes.
 
-`npm run check:model` sends 21 sample phrases to the real local `qwen3:4b` model and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
+`npm run check:model` needs the engine and the downloaded model. It sends 21 sample phrases to the real AI and prints a no-speech table of every raw sentence, kept/discarded status, reason, and seconds taken. It writes no files.
 
 ### Word list source
 
@@ -133,3 +133,5 @@ Downloaded on 2026-12-23. The list is from the `dwyl/english-words` project and 
 ### License
 
 Saybridge is licensed under the GNU Affero General Public License version 3 only (`AGPL-3.0-only`). The full text is in `LICENSE`.
+
+The AI engine files are separate programs with their own licenses, which are in `third-party` and are installed with the engine. The installer also includes unchanged Microsoft Visual C++ runtime files.

@@ -46,16 +46,12 @@
     setupReady: document.getElementById('setup-ready'),
     setupReadyClose: document.getElementById('setup-ready-close'),
     setupSteps: document.getElementById('setup-steps'),
-    setupOllamaState: document.getElementById('setup-ollama-state'),
-    setupOpenDownload: document.getElementById('setup-open-download'),
-    setupCheck: document.getElementById('setup-check'),
-    setupModelState: document.getElementById('setup-model-state'),
+    setupState: document.getElementById('setup-state'),
     setupDownload: document.getElementById('setup-download'),
-    setupCancel: document.getElementById('setup-cancel'),
+    setupPause: document.getElementById('setup-pause'),
     setupProgress: document.getElementById('setup-progress'),
     setupProgressBar: document.getElementById('setup-progress-bar'),
     setupError: document.getElementById('setup-error'),
-    setupTryAgain: document.getElementById('setup-try-again'),
     settingsOpen: document.getElementById('settings-open'),
     settingsDialog: document.getElementById('settings-dialog'),
     settingsClose: document.getElementById('settings-close'),
@@ -69,8 +65,6 @@
     textSizeOutput: document.getElementById('text-size-output'),
     highContrast: document.getElementById('high-contrast'),
     aiEnabled: document.getElementById('ai-enabled'),
-    aiModel: document.getElementById('ai-model'),
-    aiModelHelp: document.getElementById('ai-model-help'),
     repeatIgnore: document.getElementById('repeat-ignore'),
     repeatOutput: document.getElementById('repeat-output'),
     settingsAbout: document.getElementById('settings-about')
@@ -80,15 +74,12 @@
   let speech = null;
   let appInfo = null;
   let unsubscribeAiStatus = null;
-  let modelRequestSerial = 0;
   const choiceElements = [];
   const CHOICE_SAMPLE_TEXT = 'Could you please help me get to the bathroom before my medicine?';
   let choiceProbe = null;
   let currentState = null;
-  let latestAiStatus = { state: 'loading', message: 'Checking local AI...' };
-  let latestSetupState = { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
-  let setupPollTimer = null;
-  let setupCheckInFlight = false;
+  let latestAiStatus = { state: 'loading', message: 'Checking the AI...' };
+  let latestSetupState = { status: 'checking', percent: 0, message: 'Checking the AI...', reason: '' };
   let customWords = {};
   let activeWordSetId = constants.WORD_SETS[0].id;
   let editingWordSetId = constants.WORD_SETS[0].id;
@@ -237,8 +228,6 @@
     elements.textSizeOutput.textContent = settings.textSize + ' px';
     elements.highContrast.checked = Boolean(settings.highContrast);
     elements.aiEnabled.checked = Boolean(settings.aiEnabled);
-    elements.aiModel.disabled =
-      !settings.aiEnabled || elements.aiModel.dataset.loading === 'true';
     setControlValue(elements.repeatIgnore, Number(settings.repeatIgnoreMs) / 1000);
     elements.repeatOutput.textContent = formatSeconds(settings.repeatIgnoreMs);
     updateSetupButtons();
@@ -684,138 +673,46 @@
 
   function renderSetupState(next) {
     if (!elements.setupDialog) return;
-    const state = next && typeof next === 'object' ? next : latestSetupState;
-    latestSetupState = Object.assign(
-      { status: 'checking', percent: 0, message: '', reason: '' },
-      state
-    );
-    const status = latestSetupState.status || 'checking';
+    if (next && typeof next === 'object') latestSetupState = next;
+    const status = latestSetupState.status;
     const percent = Math.max(0, Math.min(100, Math.round(Number(latestSetupState.percent) || 0)));
     const isReady = status === 'ready';
+    const isDownloading = status === 'downloading';
+    const isError = status === 'error';
+    const canStart = status === 'paused' || (isError && latestSetupState.reason !== 'engine_missing');
+    const focused = document.activeElement;
 
     elements.setupReady.hidden = !isReady;
     elements.setupSteps.hidden = isReady;
     elements.setupClose.hidden = isReady;
-    if (isReady) {
-      elements.setupProgress.hidden = true;
-      elements.setupProgressBar.hidden = true;
-      elements.setupError.hidden = true;
-      return;
-    }
-
-    elements.setupClose.hidden = false;
-    elements.setupProgressBar.hidden = status !== 'downloading';
+    elements.setupProgressBar.hidden = !isDownloading && !(percent > 0 && canStart);
     elements.setupProgressBar.value = percent;
-    elements.setupProgress.hidden = status !== 'downloading' && status !== 'warming';
-    elements.setupProgress.textContent =
-      status === 'downloading'
-        ? 'Downloading: ' + percent + '%'
-        : status === 'warming'
-          ? 'Download complete. Starting AI...'
-          : '';
-    elements.setupCancel.hidden = status !== 'downloading';
-    elements.setupDownload.hidden =
-      status === 'downloading' || status === 'warming' || status === 'error';
-    elements.setupDownload.disabled =
-      status === 'checking' ||
-      status === 'ollama_missing' ||
-      status === 'downloading' ||
-      status === 'warming' ||
-      status === 'error';
-    elements.setupTryAgain.hidden = status !== 'error';
-    elements.setupError.hidden = status !== 'error';
-    elements.setupError.textContent =
-      status === 'error'
-        ? latestSetupState.message || 'The AI model could not be downloaded. Press Try again.'
-        : '';
-    elements.setupOllamaState.textContent =
-      status === 'checking'
-        ? 'Checking for Ollama...'
-        : status === 'ollama_missing'
-          ? 'Ollama is not found yet. Install it, then press Check again.'
-          : status === 'error' && latestSetupState.reason === 'ollama_stopped'
-            ? 'Ollama is not running. Open Ollama from the Start menu, then press Check again.'
-            : 'Ollama is running.';
-    elements.setupModelState.textContent =
-      status === 'checking'
-        ? ''
-        : status === 'ollama_missing'
-          ? 'Install Ollama first.'
-          : status === 'model_missing'
-            ? latestSetupState.message || 'The AI model is not downloaded yet.'
-            : status === 'downloading'
-              ? 'Downloading the AI model...'
-              : status === 'warming'
-                ? 'Starting the AI model...'
-                : '';
-  }
+    // The bar and the number change often. Screen readers read only the line below them.
+    elements.setupProgress.hidden = elements.setupProgressBar.hidden;
+    elements.setupProgress.textContent = percent + '%';
+    const text = isError ? '' : latestSetupState.message || '';
+    if (elements.setupState.textContent !== text) elements.setupState.textContent = text;
+    elements.setupError.hidden = !isError;
+    const errorText = isError ? latestSetupState.message : '';
+    if (elements.setupError.textContent !== errorText) elements.setupError.textContent = errorText;
+    elements.setupDownload.hidden = !canStart;
+    elements.setupDownload.textContent = isError ? 'Try again' : 'Download';
+    elements.setupPause.hidden = !isDownloading;
 
-  async function runSetupCheck(showChecking) {
-    if (setupCheckInFlight) return;
-    if (!window.saybridge || typeof window.saybridge.checkAiSetup !== 'function') {
-      renderSetupState({
-        status: 'error',
-        percent: 0,
-        message: 'The AI model could not be downloaded. Press Try again.',
-        reason: 'other'
-      });
-      return;
-    }
-    setupCheckInFlight = true;
-    if (
-      showChecking &&
-      latestSetupState.status !== 'downloading' &&
-      latestSetupState.status !== 'warming'
-    ) {
-      renderSetupState({ status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' });
-    }
-    try {
-      const state = await window.saybridge.checkAiSetup({ automatic: !showChecking });
-      if (state) renderSetupState(state);
-    } catch (_error) {
-      renderSetupState({
-        status: 'error',
-        percent: 0,
-        message: 'The AI model could not be downloaded. Press Try again.',
-        reason: 'other'
-      });
-    } finally {
-      setupCheckInFlight = false;
+    // A focused button that disappears must not leave the keyboard user nowhere.
+    if (elements.setupDialog.open && focused && focused !== document.body && focused.offsetParent === null) {
+      const target = [elements.setupPause, elements.setupDownload, elements.setupReadyClose, elements.setupClose]
+        .find(function (button) { return button.offsetParent !== null; });
+      if (target) target.focus();
     }
   }
 
-  async function startSetupDownload() {
-    if (!window.saybridge || typeof window.saybridge.startAiDownload !== 'function') return;
-    if (latestSetupState.status === 'downloading' || latestSetupState.status === 'warming') return;
+  async function callSetup(name) {
+    if (!window.saybridge || typeof window.saybridge[name] !== 'function') return;
     try {
-      const result = await window.saybridge.startAiDownload();
-      if (result && result.state) renderSetupState(result.state);
+      renderSetupState(await window.saybridge[name]());
     } catch (_error) {
-      renderSetupState({
-        status: 'error',
-        percent: 0,
-        message: 'The AI model could not be downloaded. Press Try again.',
-        reason: 'other'
-      });
-    }
-  }
-
-  async function cancelSetupDownload() {
-    if (!window.saybridge || typeof window.saybridge.cancelAiDownload !== 'function') return;
-    try {
-      const state = await window.saybridge.cancelAiDownload();
-      if (state) renderSetupState(state);
-    } catch (_error) {
-      // Keep the current visible setup state if cancellation fails.
-    }
-  }
-
-  async function openOllamaDownloadPage() {
-    if (!window.saybridge || typeof window.saybridge.openOllamaDownloadPage !== 'function') return;
-    try {
-      await window.saybridge.openOllamaDownloadPage();
-    } catch (_error) {
-      // The setup panel keeps working if the browser cannot be opened.
+      // The panel keeps showing the last state that it got.
     }
   }
 
@@ -827,70 +724,12 @@
       else elements.setupDialog.setAttribute('open', '');
     }
     renderSetupState(latestSetupState);
-    runSetupCheck(true);
-    if (setupPollTimer) clearInterval(setupPollTimer);
-    setupPollTimer = window.setInterval(function () { runSetupCheck(false); }, 5000);
     if (!elements.setupClose.hidden) elements.setupClose.focus();
     else elements.setupReadyClose.focus();
   }
 
   function closeSetupDialog() {
     if (elements.setupDialog && elements.setupDialog.open) elements.setupDialog.close();
-  }
-
-  async function populateModelSelect() {
-    const current = controller ? controller.getSnapshot().settings.aiModel : '';
-    const serial = ++modelRequestSerial;
-    elements.aiModel.textContent = '';
-    elements.aiModel.dataset.loading = 'true';
-    elements.aiModel.disabled = true;
-    const loading = document.createElement('option');
-    loading.value = '';
-    loading.textContent = 'Checking local models...';
-    loading.disabled = true;
-    loading.selected = true;
-    elements.aiModel.appendChild(loading);
-
-    let result = { ok: false, reason: 'unavailable' };
-    if (window.saybridge && typeof window.saybridge.listModels === 'function') {
-      try {
-        result = await window.saybridge.listModels();
-      } catch (_error) {
-        result = { ok: false, reason: 'unavailable' };
-      }
-    }
-    if (serial !== modelRequestSerial) return;
-
-    delete elements.aiModel.dataset.loading;
-    const models = result && result.ok && Array.isArray(result.models) ? result.models : [];
-    elements.aiModel.textContent = '';
-
-    if (!models.includes(current)) {
-      const missing = document.createElement('option');
-      missing.value = '';
-      missing.textContent =
-        (current || 'No local model') +
-        (result && result.ok ? ' (not installed or not allowed)' : ' (unavailable)');
-      missing.disabled = true;
-      missing.selected = true;
-      elements.aiModel.appendChild(missing);
-    }
-
-    models.forEach(function (name) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      elements.aiModel.appendChild(option);
-    });
-
-    if (models.includes(current)) elements.aiModel.value = current;
-    elements.aiModelHelp.textContent =
-      result && result.ok
-        ? 'Local Ollama models only. Cloud models are hidden and refused.'
-        : 'Ollama is not running. Local models can be listed when it starts.';
-
-    const snapshot = controller ? controller.getSnapshot() : null;
-    elements.aiModel.disabled = !snapshot || !snapshot.settings.aiEnabled || models.length === 0;
   }
 
   function previewSettings(patch) {
@@ -911,7 +750,6 @@
   function bindSettingsEvents() {
     elements.settingsOpen.addEventListener('click', function () {
       populateVoiceSelect();
-      populateModelSelect();
       if (typeof elements.settingsDialog.showModal === 'function') {
         elements.settingsDialog.showModal();
       } else {
@@ -965,13 +803,6 @@
 
     elements.aiEnabled.addEventListener('change', function () {
       persistSettings({ aiEnabled: elements.aiEnabled.checked });
-      if (elements.aiEnabled.checked) populateModelSelect();
-    });
-
-    elements.aiModel.addEventListener('change', function () {
-      if (elements.aiModel.value) {
-        persistSettings({ aiModel: elements.aiModel.value });
-      }
     });
 
     elements.repeatIgnore.addEventListener('input', function () {
@@ -989,15 +820,8 @@
     elements.settingsSetupOpen.addEventListener('click', openSetupDialog);
     elements.setupClose.addEventListener('click', closeSetupDialog);
     elements.setupReadyClose.addEventListener('click', closeSetupDialog);
-    elements.setupOpenDownload.addEventListener('click', openOllamaDownloadPage);
-    elements.setupCheck.addEventListener('click', function () { runSetupCheck(true); });
-    elements.setupDownload.addEventListener('click', startSetupDownload);
-    elements.setupTryAgain.addEventListener('click', startSetupDownload);
-    elements.setupCancel.addEventListener('click', cancelSetupDownload);
-    elements.setupDialog.addEventListener('close', function () {
-      if (setupPollTimer) clearInterval(setupPollTimer);
-      setupPollTimer = null;
-    });
+    elements.setupDownload.addEventListener('click', function () { callSetup('startAiDownload'); });
+    elements.setupPause.addEventListener('click', function () { callSetup('pauseAiDownload'); });
 
     elements.wordsInput.addEventListener('input', function () {
       if (controller) controller.setText(elements.wordsInput.value);
@@ -1132,7 +956,6 @@
     }
 
     populateVoiceSelect();
-    populateModelSelect();
 
     function voicesChanged() {
       speech.refreshVoices();

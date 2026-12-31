@@ -11,11 +11,9 @@ const SETTING_KEYS = Object.freeze([
   'textSize',
   'highContrast',
   'aiEnabled',
-  'aiModel',
+  'aiDownloadPaused',
   'repeatIgnoreMs'
 ]);
-
-const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 
 function clampNumber(value, min, max, fallback) {
   const number = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -42,13 +40,6 @@ function cleanVoiceURI(value, fallback) {
   return cleaned || fallback;
 }
 
-function cleanModel(value, fallback) {
-  if (typeof value !== 'string') return fallback;
-  const cleaned = value.trim();
-  if (!MODEL_PATTERN.test(cleaned) || /cloud/i.test(cleaned)) return fallback;
-  return cleaned;
-}
-
 function normalizeSettings(value, base) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const fallback = base && typeof base === 'object' ? base : DEFAULT_SETTINGS;
@@ -67,7 +58,10 @@ function normalizeSettings(value, base) {
     highContrast:
       typeof source.highContrast === 'boolean' ? source.highContrast : fallback.highContrast,
     aiEnabled: typeof source.aiEnabled === 'boolean' ? source.aiEnabled : fallback.aiEnabled,
-    aiModel: cleanModel(source.aiModel, fallback.aiModel),
+    aiDownloadPaused:
+      typeof source.aiDownloadPaused === 'boolean'
+        ? source.aiDownloadPaused
+        : fallback.aiDownloadPaused,
     repeatIgnoreMs
   };
 }

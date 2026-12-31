@@ -91,6 +91,11 @@ if (Test-Path -LiteralPath $signedOutput) {
     Remove-Item -LiteralPath $signedOutput -Recurse -Force
 }
 
+& node.exe (Join-Path $RepoRoot 'scripts\get-engine.js')
+if ($LASTEXITCODE -ne 0) {
+    Stop-WithMessage 'The AI engine could not be prepared.'
+}
+
 $env:SIGNTOOL_PATH = $signtool.FullName
 $electronBuilder = Join-Path $RepoRoot 'node_modules\.bin\electron-builder.cmd'
 if (-not (Test-Path -LiteralPath $electronBuilder -PathType Leaf)) {
@@ -124,6 +129,23 @@ function Assert-SignedFile {
 
 Assert-SignedFile -FilePath $appExe -Label 'The app executable'
 Assert-SignedFile -FilePath $installer -Label 'The installer'
+
+$engineSource = Join-Path $RepoRoot 'vendor\engine'
+$engineOutput = Join-Path $signedOutput 'win-unpacked\resources\engine'
+$microsoftFiles = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+foreach ($sourceFile in Get-ChildItem -LiteralPath $engineSource -File) {
+    $enginePath = Join-Path $engineOutput $sourceFile.Name
+    if ($microsoftFiles -contains $sourceFile.Name) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $enginePath -ErrorAction Stop
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            Stop-WithMessage "$($sourceFile.Name) does not have a valid Microsoft signature."
+        }
+    } elseif ($sourceFile.Extension -in '.exe', '.dll') {
+        Assert-SignedFile -FilePath $enginePath -Label "The engine file $($sourceFile.Name)"
+    } elseif (-not (Test-Path -LiteralPath $enginePath -PathType Leaf)) {
+        Stop-WithMessage "$($sourceFile.Name) is missing from the build."
+    }
+}
 
 $installerItem = Get-Item -LiteralPath $installer
 $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()

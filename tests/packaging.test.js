@@ -16,9 +16,9 @@ const mainJs = read('src/main/main.js');
 const appJs = read('src/renderer/app.js');
 const readme = read('README.md');
 
-test('package metadata and the pinned builder are exact for the 0.3.0 trial', () => {
+test('package metadata and the pinned builder are exact for the 0.4.0 trial', () => {
   assert.equal(packageJson.name, 'saybridge');
-  assert.equal(packageJson.version, '0.3.0');
+  assert.equal(packageJson.version, '0.4.0');
   assert.equal(
     packageJson.description,
     'Assistive speech app that turns a few words into a spoken sentence.'
@@ -32,14 +32,14 @@ test('package metadata and the pinned builder are exact for the 0.3.0 trial', ()
   assert.equal(packageJson.devDependencies.electron, '45.8.2');
   assert.equal(packageJson.devDependencies['electron-builder'], '26.18.0');
   assert.equal(packageJson.dependencies, undefined);
-  assert.equal(packageJson.scripts['dist:win'], 'electron-builder --win --publish never');
+  assert.equal(packageJson.scripts['dist:win'], 'node scripts/get-engine.js && electron-builder --win --publish never');
 });
 
 test('the About line reads Trial version from package.json through the main process', () => {
   assert.match(mainJs, /const packageInfo = require\('\.\.\/\.\.\/package\.json'\)/);
   assert.match(mainJs, /version:\s*packageInfo\.version/);
   assert.match(appJs, /appInfo\.version \? 'Trial version ' \+ appInfo\.version : null/);
-  assert.match(readme, /Trial version 0\.3\.0/);
+  assert.match(readme, /Trial version 0\.4\.0/);
 });
 
 test('the default Windows build is an unsigned per-user x64 NSIS install with shortcuts and no publishing', () => {
@@ -51,13 +51,15 @@ test('the default Windows build is an unsigned per-user x64 NSIS install with sh
   assert.equal(build.directories.output, 'dist');
   assert.equal(build.win.icon, 'build/icon.ico');
   assert.deepEqual(build.win.target, [{ target: 'nsis', arch: ['x64'] }]);
-  assert.equal(build.nsis.oneClick, false);
+  assert.equal(build.nsis.oneClick, true);
+  assert.equal(build.nsis.runAfterFinish, true);
+  assert.equal(build.nsis.allowToChangeInstallationDirectory, undefined);
   assert.equal(build.nsis.perMachine, false);
   assert.equal(build.nsis.allowElevation, false);
   assert.equal(build.nsis.createDesktopShortcut, true);
   assert.equal(build.nsis.createStartMenuShortcut, true);
   assert.equal(build.nsis.shortcutName, 'Saybridge');
-  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.3.0');
+  assert.equal(build.nsis.uninstallDisplayName, 'Saybridge 0.4.0');
   assert.equal(build.nsis.include, 'build/installer.nsh');
   assert.equal(build.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(build.publish, []);
@@ -80,7 +82,7 @@ test('packaging includes only src, data, package.json, LICENSE and the word-list
   assert.match(read('.gitignore'), /^dist\/$/m);
   assert.match(readme, /app\.asar/);
   assert.match(readme, /Settings stay in `%APPDATA%\\Saybridge`/);
-  assert.match(readme, /Uninstalling Saybridge leaves Ollama and its downloaded models untouched/);
+  assert.match(readme, /Uninstalling Saybridge also removes the downloaded AI model/);
 });
 
 test('the full AGPL-3.0-only license and public repository documents are present', () => {
@@ -101,19 +103,19 @@ test('the full AGPL-3.0-only license and public repository documents are present
   assert.equal(readme.includes('unknown-publisher'), false);
   assert.equal(readme.includes('GitHub build record'), false);
   assert.equal(readme.includes('This version is local-only and is not published.'), false);
-  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.3\.0\r?\n/);
+  assert.match(read('CHANGELOG.md'), /^# Changelog\r?\n\r?\n## 0\.4\.0\r?\n/);
   assert.match(read('SECURITY.md'), /Report a vulnerability/);
   assert.match(read('CHANGELOG.md'), /GitHub Releases page/);
   assert.match(read('CHANGELOG.md'), /Certum open source certificate/);
   assert.match(read('CHANGELOG.md'), /SHA256SUMS\.txt/);
-  const releaseNotes = read('docs/release-notes/v0.3.0.md');
+  const releaseNotes = read('docs/release-notes/v0.4.0.md');
   assert.match(releaseNotes, /trial version/i);
   assert.match(releaseNotes, /GitHub Releases page/);
   assert.match(releaseNotes, /Certum open source certificate/);
   assert.match(releaseNotes, /SHA256SUMS\.txt/);
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.2.md')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'release-notes', 'v0.2.1.md')), false);
-  assert.match(readme, /Saybridge-Setup-0\.3\.0\.exe/);
+  assert.match(readme, /Saybridge-Setup-0\.4\.0\.exe/);
 });
 
 test('the original speech-bubble bridge icon exists at Windows icon sizes including 16 px', () => {
@@ -146,17 +148,46 @@ test('.gitattributes contains the eol=lf line', () => {
   assert.match(read('.gitattributes'), /^\* text=auto eol=lf$/m);
 });
 
-test('the NSIS script removes only the unused updater installer and its empty folder', () => {
+test('the NSIS script removes the updater copy, and the AI model only in a real uninstall', () => {
   const nsh = read('build/installer.nsh');
-  const expectedDelete = 'Delete "$LOCALAPPDATA\\saybridge-updater\\installer.exe"';
-  const expectedRmDir = 'RMDir "$LOCALAPPDATA\\saybridge-updater"';
-  for (const macro of ['customInstall', 'customUnInstall']) {
-    const start = nsh.indexOf('!macro ' + macro);
+  const updater = [
+    'Delete "$LOCALAPPDATA\\saybridge-updater\\installer.exe"',
+    'RMDir "$LOCALAPPDATA\\saybridge-updater"'
+  ];
+  const body = (macro) => {
+    const start = nsh.indexOf('!macro ' + macro + '\n');
     assert.ok(start >= 0, `missing ${macro}`);
-    const end = nsh.indexOf('!macroend', start);
-    assert.ok(end > start, `missing end for ${macro}`);
-    const body = nsh.slice(start, end).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    assert.deepEqual(body, ['!macro ' + macro, expectedDelete, expectedRmDir]);
-  }
+    return nsh.slice(start, nsh.indexOf('!macroend', start))
+      .split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith(';')).slice(1);
+  };
+  const { MODEL } = require('../src/main/model-file');
+  const models = '$LOCALAPPDATA\\Saybridge\\models';
+  assert.deepEqual(body('customInstall'), updater);
+  assert.deepEqual(body('customUnInstall'), [
+    ...updater,
+    '${GetParameters} $R0',
+    'ClearErrors',
+    '${GetOptions} $R0 "/KEEP_APP_DATA" $R1',
+    '${If} ${Errors}',
+    `Delete "${models}\\${MODEL.fileName}"`,
+    `Delete "${models}\\${MODEL.fileName}.part"`,
+    `RMDir "${models}"`,
+    'RMDir "$LOCALAPPDATA\\Saybridge"',
+    '${EndIf}'
+  ]);
   assert.equal(nsh.includes('/r'), false);
+});
+
+test('the AI engine is a fixed, checked download that goes beside the app with its licenses', () => {
+  const { ENGINE_FILES, RUNTIME_FILES, SOURCES } = require('../scripts/get-engine');
+  assert.deepEqual(packageJson.build.extraResources, [{ from: 'vendor/engine', to: 'engine' }]);
+  assert.match(read('.gitignore'), /^vendor\/$/m);
+  assert.deepEqual(SOURCES.flatMap((source) => source.take), [...ENGINE_FILES, ...RUNTIME_FILES]);
+  for (const source of SOURCES) {
+    assert.match(source.url, /^https:\/\/(github\.com\/ggml-org\/llama\.cpp|files\.pythonhosted\.org)\//);
+    assert.match(source.sha256, /^[0-9a-f]{64}$/);
+  }
+  for (const name of ['llama.cpp', 'LLVM-OpenMP', 'cpp-httplib', 'jsonhpp', 'shaderc']) {
+    assert.ok(read('third-party/LICENSE-' + name + '.txt').length > 500, name);
+  }
 });

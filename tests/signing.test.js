@@ -15,9 +15,10 @@ function read(relativePath) {
 const THUMBPRINT = 'C41748A01A674AD3DF72CE25CCB7E6B34FCED1C9';
 const packageJson = JSON.parse(read('package.json'));
 const signed = require('../scripts/electron-builder.signed');
+const { ENGINE_FILES, RUNTIME_FILES } = require('../scripts/get-engine');
 const signScript = read('scripts/sign-release.ps1');
 
-test('the signed build changes only output, forceCodeSigning, and signtool options', () => {
+test('the signed build changes only output, forceCodeSigning, and what is signed', () => {
   const base = packageJson.build;
   assert.notEqual(signed, base);
   assert.notEqual(signed.directories, base.directories);
@@ -25,13 +26,16 @@ test('the signed build changes only output, forceCodeSigning, and signtool optio
   assert.deepEqual(signed.directories, Object.assign({}, base.directories, { output: 'dist-signed' }));
   assert.equal(signed.forceCodeSigning, true);
   assert.deepEqual(signed.win, Object.assign({}, base.win, {
+    signExts: ENGINE_FILES.filter((name) => name.endsWith('.dll')).map((name) => '\\engine\\' + name),
     signtoolOptions: {
       certificateSha1: THUMBPRINT,
       rfc3161TimeStampServer: 'http://time.certum.pl',
       signingHashAlgorithms: ['sha256']
     }
   }));
-  assert.equal(THUMBPRINT, 'C41748A01A674AD3DF72CE25CCB7E6B34FCED1C9');
+  for (const name of RUNTIME_FILES) {
+    assert.equal(signed.win.signExts.some((ending) => ('C:\\x\\engine\\' + name).endsWith(ending)), false);
+  }
   assert.deepEqual(signed.nsis, base.nsis);
   assert.equal(signed.artifactName, base.artifactName);
   assert.equal(signed.appId, base.appId);
@@ -65,6 +69,9 @@ test('sign-release.ps1 contains every required stop check and signing step', () 
     'npm.cmd test',
     '$LASTEXITCODE -ne 0',
     'git rev-parse HEAD',
+    'get-engine.js',
+    "O=Microsoft Corporation",
+    'win-unpacked\\resources\\engine',
     "if ($answer -cne 'SIGN')",
     'dist-signed',
     'Remove-Item -LiteralPath $signedOutput -Recurse -Force',

@@ -46,7 +46,7 @@ test('all IPC handlers check the sender', () => {
   assert.equal(senderChecks, handlerCount);
 });
 
-test('renderer and preload contain no network APIs; only the main Ollama client uses HTTP', () => {
+test('renderer and preload contain no network APIs; the main process reaches only the engine and the model download', () => {
   const rendererFiles = [
     appJs,
     read('src/renderer/controller.js'),
@@ -62,11 +62,15 @@ test('renderer and preload contain no network APIs; only the main Ollama client 
     assert.equal(/\bnet\.request\b/.test(source), false);
     assert.equal(/\bhttps?\.request\b/.test(source), false);
   }
-  const ollamaJs = read('src/main/ollama-client.js');
-  assert.match(ollamaJs, /hostname:\s*OLLAMA_HOST/);
-  assert.match(ollamaJs, /const OLLAMA_HOST = '127\.0\.0\.1'/);
-  assert.match(ollamaJs, /const OLLAMA_PORT = 11434/);
-  assert.match(ollamaJs, /ALLOWED_PATHS/);
+  const engineJs = read('src/main/engine.js');
+  const clientJs = read('src/main/engine-client.js');
+  assert.match(engineJs, /const ENGINE_HOST = '127\.0\.0\.1'/);
+  assert.match(clientJs, /hostname: connection\.host/);
+  assert.equal(/https/.test(engineJs + clientJs), false);
+  for (const name of fs.readdirSync(path.join(ROOT, 'src/main'))) {
+    const uses = /node:https|\bfetch\s*\(|net\.request/.test(read('src/main/' + name));
+    assert.equal(uses, name === 'model-file.js', name);
+  }
 });
 
 test('the display name is Saybridge, the package is saybridge, and the publisher is The HensStuff Co', () => {
@@ -88,33 +92,15 @@ test('the display name is Saybridge, the package is saybridge, and the publisher
 });
 
 test('startup warm-up may take 180 seconds, but sentence requests still have 30 seconds', () => {
-  const clientJs = read('src/main/ollama-client.js');
+  const clientJs = read('src/main/engine-client.js');
   assert.match(clientJs, /const DEFAULT_TIMEOUT_MS = 30000/);
   assert.match(clientJs, /const WARMUP_TIMEOUT_MS = 180000/);
-  assert.match(mainJs, /timeoutMs:\s*WARMUP_TIMEOUT_MS/);
+  assert.match(mainJs, /warmupTimeoutMs: WARMUP_TIMEOUT_MS/);
   assert.match(mainJs, /timeoutMs:\s*DEFAULT_TIMEOUT_MS/);
 });
 
-test('the model is unloaded on app close', () => {
-  assert.match(mainJs, /on\('before-quit'/);
-  assert.match(mainJs, /ollamaClient[\s\S]{0,80}\.unload\(/);
-});
-
-test('Make sentences keeps startup loading alive, Loading has a fallback, and immediate reopen is not blocked', () => {
-  const suggestStart = mainJs.indexOf("ipcMain.handle('ai:suggest'");
-  const cancelStart = mainJs.indexOf("ipcMain.handle('ai:cancel'", suggestStart);
-  assert.ok(suggestStart >= 0 && cancelStart > suggestStart);
-  const suggestBlock = mainJs.slice(suggestStart, cancelStart);
-  assert.equal(suggestBlock.includes('cancelWarmup('), false);
-  assert.match(suggestBlock, /catch \(_error\)[\s\S]*setAiStatus\(failure\.state, failure\.message\)/);
-  assert.match(mainJs, /result\.reason === 'cancelled'[\s\S]*?setAiStatus\('unavailable'/);
-
-  const quitStart = mainJs.indexOf("app.on('before-quit'");
-  assert.ok(quitStart >= 0);
-  const quitBlock = mainJs.slice(quitStart);
-  const releaseAt = quitBlock.indexOf('releaseSingleInstanceLock()');
-  const unloadAt = quitBlock.indexOf('.unload(');
-  assert.ok(releaseAt >= 0 && unloadAt > releaseAt, 'release the lock before waiting to unload');
+test('the engine stops when the app closes', () => {
+  assert.match(mainJs, /on\('will-quit'[\s\S]{0,60}stopAi\(\);\n    if \(engine\) engine\.dispose\(\)/);
 });
 
 test('quick controls and speech stay outside the scrolling middle area', () => {
@@ -198,47 +184,17 @@ test('full headings stay accessible and small-window Settings stays at least 64 
   assert.equal(/\.topbar \.btn\s*\{[^}]*min-height:\s*56px/s.test(css), false);
 });
 
-test('AI setup UI, fixed setup model, fixed browser address, and local-only pull security are in place', () => {
-  const setupJs = read('src/main/ai-setup.js');
-  const ollamaJs = read('src/main/ollama-client.js');
-  assert.match(setupJs, /const OLLAMA_DOWNLOAD_URL = 'https:\/\/ollama\.com\/download\/windows'/);
-  assert.match(setupJs, /const \{ SETUP_MODEL, WARMUP_TIMEOUT_MS \} = require\('\.\/ollama-client'\)/);
-  assert.match(ollamaJs, /const SETUP_MODEL = 'qwen3:4b'/);
-  assert.match(mainJs, /shell\.openExternal\(OLLAMA_DOWNLOAD_URL\)/);
-  assert.equal((mainJs.match(/openExternal\(/g) || []).length, 1);
-  assert.match(mainJs, /ipcMain\.handle\('ai:setup-open-download', async \(event\)/);
-  assert.match(preloadJs, /openOllamaDownloadPage: \(\) => ipcRenderer\.invoke\('ai:setup-open-download'\)/);
-  assert.match(mainJs, /ipcMain\.handle\('ai:setup-download', \(event\)/);
-  assert.match(preloadJs, /startAiDownload: \(\) => ipcRenderer\.invoke\('ai:setup-download'\)/);
-  assert.match(ollamaJs, /JSON\.stringify\(\{ model: SETUP_MODEL, stream: true \}\)/);
-  assert.equal(/insecure/.test(ollamaJs), false);
-  assert.equal(/insecure/.test(setupJs), false);
-  assert.match(mainJs, /Downloading AI model\.\.\. ' \+ \(state\.percent \|\| 0\) \+ '%'/);
-  assert.match(mainJs, /if \(setupService\) setupService\.dispose\(\)/);
-
+test('the AI panel has one step, and nothing opens a browser', () => {
+  assert.equal(/openExternal|\bshell\b/.test(mainJs), false);
+  for (const text of [html, appJs, preloadJs, mainJs]) assert.equal(/ollama/i.test(text), false);
   assert.match(html, /id="setup-open" class="btn setup-btn" type="button"[^>]*>Set up AI<\/button>/);
-  assert.match(html, /id="settings-setup-open" class="btn" type="button"[^>]*>Set up AI<\/button>/);
-  assert.match(html, /Step 1: Install Ollama/);
-  assert.match(html, /Ollama is a free program that runs the AI on this PC\./);
-  assert.match(html, /id="setup-open-download"[^>]*>Open the Ollama download page<\/button>/);
-  assert.match(html, /id="setup-check"[^>]*>Check again<\/button>/);
-  assert.match(html, /Step 2: Download the AI model/);
-  assert.match(html, /The AI model is about 2\.5 GB\. It needs the internet once and may take a while\./);
+  assert.match(html, /Saybridge downloads its AI once, about 2\.5 GB\./);
   assert.match(html, /id="setup-download"[^>]*>Download<\/button>/);
-  assert.match(html, /id="setup-cancel"[^>]*>Cancel<\/button>/);
-  assert.match(html, /AI is ready\./);
-  assert.match(html, /id="setup-ready-close"[^>]*>Close<\/button>/);
+  assert.match(html, /id="setup-pause"[^>]*>Pause<\/button>/);
   assert.match(html, /You can close this and keep using Saybridge\. My exact words and the quick buttons work without AI\./);
-  assert.match(html, /id="setup-try-again"[^>]*>Try again<\/button>/);
-
-  const headerEnd = html.indexOf('</header>');
-  const setupOpenAt = html.indexOf('id="setup-open"');
-  const mainStart = html.indexOf('<main class="layout">');
-  assert.ok(setupOpenAt > 0 && setupOpenAt < headerEnd && headerEnd < mainStart);
-  assert.match(appJs, /window\.setInterval\(function \(\) \{ runSetupCheck\(false\); \}, 5000\)/);
-  assert.match(appJs, /'Downloading: ' \+ percent \+ '%'/);
-  assert.match(appJs, /checkAiSetup\(\{ automatic: !showChecking \}\)/);
-  assert.match(mainJs, /setupService\.check\(\{ automatic: Boolean\(options && options\.automatic\) \}\)/);
+  assert.match(preloadJs, /startAiDownload: \(\) => ipcRenderer\.invoke\('ai:setup-download'\)/);
+  assert.match(preloadJs, /pauseAiDownload: \(\) => ipcRenderer\.invoke\('ai:setup-pause'\)/);
+  assert.equal(html.includes('id="ai-model"'), false);
   assert.match(
     css,
     /\.setup-dialog \.btn:disabled\s*\{[^}]*border-color:\s*var\(--border\);[^}]*border-style:\s*dashed;[^}]*background:\s*var\(--disabled-bg\);[^}]*color:\s*var\(--disabled-text\);/s

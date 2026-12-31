@@ -72,6 +72,7 @@ const NEGATIVE_WORDS = new Set([
 
 // "not breathe" means "I can't breathe", never "I do not want to breathe".
 const BODY_FUNCTION_WORDS = new Set(['breathe', 'breathing', 'swallow', 'swallowing']);
+const ABILITY_WORDS = new Set(['can', 'cannot', 'could', 'able', 'unable']);
 const WISH_WORDS = new Set(['want', 'wants', 'wanted', 'like', 'likes', 'need', 'needs']);
 
 const NO_DIRECT_FOLLOW_WORDS = new Set(['i', 'you', 'he', 'she', 'we', 'they', 'it', 'please']);
@@ -742,12 +743,13 @@ function addedMainWords(text, sourceMainWords) {
   return added;
 }
 
-function addsWishToBodyFunction(candidateTokens, sourceTokens) {
+function losesBodyTrouble(candidateTokens, sourceTokens) {
   return (
     sourceTokens.some((token) => NEGATIVE_WORDS.has(token)) &&
     sourceTokens.some((token) => BODY_FUNCTION_WORDS.has(token)) &&
     !sourceTokens.some((token) => WISH_WORDS.has(token)) &&
-    candidateTokens.some((token) => WISH_WORDS.has(token))
+    (candidateTokens.some((token) => WISH_WORDS.has(token)) ||
+      !candidateTokens.some((token) => ABILITY_WORDS.has(token)))
   );
 }
 
@@ -805,7 +807,7 @@ function validateCandidates(sourceText, rawCandidates) {
       });
     }
 
-    if (addsWishToBodyFunction(expandTokens(tokenize(text)), sourceTokens)) {
+    if (losesBodyTrouble(expandTokens(tokenize(text)), sourceTokens)) {
       reasons.push({ code: 'added_wish', message: 'turns cannot into does not want to' });
     }
 

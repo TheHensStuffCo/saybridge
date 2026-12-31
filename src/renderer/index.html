@@ -15,7 +15,7 @@
         <span class="local-badge">Stays on this PC</span>
       </div>
       <div class="ai-status-wrap">
-        <div id="ai-status" class="ai-status" role="status" aria-live="polite">Checking local AI...</div>
+        <div id="ai-status" class="ai-status" role="status" aria-live="polite">Checking the AI...</div>
         <button id="setup-open" class="btn setup-btn" type="button" aria-haspopup="dialog" aria-controls="setup-dialog" hidden>Set up AI</button>
       </div>
       <div class="topbar-actions">
@@ -116,11 +116,7 @@
           <input id="ai-enabled" type="checkbox" checked>
           <span>Use local AI for sentence choices</span>
         </label>
-        <div class="field">
-          <label for="ai-model">AI model</label>
-          <select id="ai-model"></select>
-          <p id="ai-model-help" class="hint">Local Ollama models only. Cloud models are hidden and refused.</p>
-        </div>
+        <p class="hint">The AI runs on this PC, inside Saybridge. Nothing you type is sent anywhere.</p>
         <div id="settings-setup-field" class="field" hidden>
           <button id="settings-setup-open" class="btn" type="button" aria-haspopup="dialog" aria-controls="setup-dialog">Set up AI</button>
         </div>
@@ -164,27 +160,16 @@
       </div>
 
       <div id="setup-steps" class="setup-steps">
-        <section class="setup-step" aria-labelledby="setup-step1-heading">
-          <h3 id="setup-step1-heading">Step 1: Install Ollama</h3>
-          <p>Ollama is a free program that runs the AI on this PC.</p>
-          <div class="setup-step-actions">
-            <button id="setup-open-download" class="btn primary" type="button">Open the Ollama download page</button>
-            <button id="setup-check" class="btn" type="button">Check again</button>
-          </div>
-          <p id="setup-ollama-state" class="setup-state" role="status" aria-live="polite"></p>
-        </section>
-
-        <section class="setup-step" aria-labelledby="setup-step2-heading">
-          <h3 id="setup-step2-heading">Step 2: Download the AI model</h3>
-          <p>The AI model is about 2.5 GB. It needs the internet once and may take a while.</p>
-          <progress id="setup-progress-bar" max="100" value="0" hidden></progress>
-          <p id="setup-progress" class="setup-progress" role="status" aria-live="polite"></p>
-          <p id="setup-model-state" class="setup-state"></p>
+        <section class="setup-step" aria-labelledby="setup-step-heading">
+          <h3 id="setup-step-heading">Get the AI</h3>
+          <p>Saybridge downloads its AI once, about 2.5 GB. It may take a while. After that it works without the internet.</p>
+          <progress id="setup-progress-bar" max="100" value="0" aria-label="AI download" hidden></progress>
+          <p id="setup-progress" class="setup-progress" hidden></p>
+          <p id="setup-state" class="setup-state" role="status" aria-live="polite"></p>
           <p id="setup-error" class="setup-error" role="alert" hidden></p>
           <div class="setup-step-actions">
             <button id="setup-download" class="btn primary" type="button">Download</button>
-            <button id="setup-cancel" class="btn" type="button" hidden>Cancel</button>
-            <button id="setup-try-again" class="btn primary" type="button" hidden>Try again</button>
+            <button id="setup-pause" class="btn" type="button" hidden>Pause</button>
           </div>
         </section>
       </div>

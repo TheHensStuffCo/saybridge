@@ -2,25 +2,28 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, session } = require('electron');
 const brand = require('../brand');
 const packageInfo = require('../../package.json');
 const { createSettingsStore } = require('./settings-store');
 const { createWordStore } = require('./word-store');
-const {
-  SETUP_MODEL,
-  OLLAMA_DOWNLOAD_URL,
-  createAiSetupService
-} = require('./ai-setup');
-const {
-  createOllamaClient,
-  DEFAULT_TIMEOUT_MS,
-  WARMUP_TIMEOUT_MS
-} = require('./ollama-client');
+const { createAiSetupService } = require('./ai-setup');
+const { createEngine } = require('./engine');
+const { createEngineClient, DEFAULT_TIMEOUT_MS, WARMUP_TIMEOUT_MS } = require('./engine-client');
+const { createModelFile } = require('./model-file');
 
 const INDEX_PATH = path.join(__dirname, '..', 'renderer', 'index.html');
 const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'preload.js');
 const INDEX_URL = pathToFileURL(INDEX_PATH).href;
+// The installer puts the engine beside app.asar. A copy run from source uses vendor.
+const ENGINE_DIR = app.isPackaged
+  ? path.join(process.resourcesPath, 'engine')
+  : path.join(__dirname, '..', '..', 'vendor', 'engine');
+const MODEL_DIR = path.join(
+  process.env.LOCALAPPDATA || app.getPath('userData'),
+  brand.appName,
+  'models'
+);
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -49,12 +52,11 @@ let mainWindow = null;
 let settingsStore = null;
 let wordStore = null;
 let currentSettings = null;
-let ollamaClient = null;
+let engine = null;
+let engineClient = null;
 let setupService = null;
 let activeSuggestion = null;
-let warmupController = null;
-let aiStatus = { state: 'loading', message: 'Checking local AI...' };
-let quitAfterUnload = false;
+let aiStatus = { state: 'loading', message: 'Checking the AI...' };
 
 function lockDownSession(targetSession) {
   targetSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
@@ -96,13 +98,6 @@ function cancelActiveSuggestion() {
   controller.abort();
 }
 
-function cancelWarmup() {
-  if (!warmupController) return;
-  const controller = warmupController;
-  warmupController = null;
-  controller.abort();
-}
-
 function broadcastSetupState(state) {
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
     mainWindow.webContents.send('ai:setup-state', Object.assign({}, state));
@@ -111,86 +106,51 @@ function broadcastSetupState(state) {
 
 function handleSetupState(state) {
   broadcastSetupState(state);
-  if (!state) return;
   if (state.status === 'downloading') {
-    setAiStatus('downloading', 'Downloading AI model... ' + (state.percent || 0) + '%');
-  } else if (state.status === 'warming') {
-    setAiStatus('loading', 'Starting AI model...');
+    setAiStatus('downloading', 'Downloading the AI: ' + state.percent + '%. Your words already work.');
+  } else if (state.status === 'verifying') {
+    setAiStatus('downloading', 'Checking the download. Your words already work.');
+  } else if (state.status === 'starting') {
+    setAiStatus('loading', 'Starting the AI...');
   } else if (state.status === 'ready') {
     setAiStatus('ready', 'AI is ready.');
+  } else if (state.status === 'paused') {
+    setAiStatus('model_missing', 'The AI is not downloaded. Your words still work.');
   } else if (state.status === 'error') {
-    setAiStatus('error', 'AI setup needs attention. Your words still work.');
-  } else if (state.status === 'ollama_missing') {
-    setAiStatus('unavailable', 'Ollama is not running. Your words still work.');
-  } else if (state.status === 'model_missing') {
-    setAiStatus('model_missing', SETUP_MODEL + ' is not installed. Your words still work.');
+    setAiStatus('error', 'The AI needs attention. Your words still work.');
   }
 }
 
-function statusForFailure(reason, model) {
-  if (reason === 'model_missing') {
-    return { state: 'model_missing', message: model + ' is not installed. Your words still work.' };
-  }
-  if (reason === 'cloud_refused') {
-    return { state: 'error', message: 'That AI model is not allowed. Your words still work.' };
-  }
-  if (reason === 'timeout') {
-    return { state: 'error', message: 'The AI model did not answer in time. Your words still work.' };
-  }
-  if (reason === 'invalid_reply') {
-    return { state: 'error', message: 'The AI model could not make suggestions. Your words still work.' };
-  }
-  return { state: 'unavailable', message: 'Ollama is not running. Your words still work.' };
-}
-
-async function warmupCurrentModel() {
-  cancelWarmup();
+function startAi(input) {
   if (!currentSettings.aiEnabled) {
     setAiStatus('off', 'AI suggestions are off.');
     return;
   }
+  const download = Boolean(input && input.download) || !currentSettings.aiDownloadPaused;
+  setupService.start({ download });
+}
 
-  const model = currentSettings.aiModel;
-  setAiStatus('loading', 'Loading local AI model...');
-  const controller = new AbortController();
-  warmupController = controller;
-
-  let result;
-  try {
-    result = await ollamaClient.warmup({
-      model,
-      signal: controller.signal,
-      timeoutMs: WARMUP_TIMEOUT_MS
-    });
-  } catch (_error) {
-    result = { ok: false, reason: 'unavailable' };
-  }
-
-  if (warmupController !== controller) return;
-  warmupController = null;
-
-  if (result.ok) {
-    setAiStatus('ready', 'Local AI ready.');
-    return;
-  }
-  if (result.reason === 'cancelled') {
-    if (currentSettings.aiEnabled) {
-      setAiStatus('unavailable', 'Local AI is not ready. Your words still work.');
-    }
-    return;
-  }
-  const failure = statusForFailure(result.reason, model);
-  setAiStatus(failure.state, failure.message);
+function stopAi() {
+  cancelActiveSuggestion();
+  if (setupService) setupService.stop();
+  if (engine) engine.stop();
 }
 
 function handleAiSettingsChange(before, after) {
-  if (before.aiEnabled === after.aiEnabled && before.aiModel === after.aiModel) return;
-  cancelActiveSuggestion();
-  if (!after.aiEnabled) {
-    cancelWarmup();
-    setAiStatus('off', 'AI suggestions are off.');
-  } else {
-    warmupCurrentModel();
+  if (before.aiEnabled === after.aiEnabled) return;
+  if (!after.aiEnabled) stopAi();
+  startAi();
+}
+
+function handleFailedSuggestion(reason) {
+  if (reason === 'cancelled') return;
+  if (reason === 'timeout') {
+    setAiStatus('ready', 'The AI took too long. Your words still work.');
+  } else if (reason === 'invalid_reply') {
+    setAiStatus('ready', 'The AI had no suggestions. Your words still work.');
+  } else if (setupService.getState().status === 'ready') {
+    // The engine stopped by itself, so start it again.
+    startAi();
   }
 }
 
@@ -246,11 +206,6 @@ function registerIpc() {
     return Object.assign({}, aiStatus);
   });
 
-  ipcMain.handle('ai:list-models', async (event) => {
-    requireTrustedSender(event);
-    return ollamaClient.listModels({ timeoutMs: DEFAULT_TIMEOUT_MS });
-  });
-
   ipcMain.handle('ai:suggest', async (event, payload) => {
     requireTrustedSender(event);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -273,26 +228,21 @@ function registerIpc() {
     activeSuggestion = active;
 
     try {
-      const result = await ollamaClient.suggest({
+      const result = await engineClient.suggest({
         text,
-        model: currentSettings.aiModel,
         signal: controller.signal,
         timeoutMs: DEFAULT_TIMEOUT_MS
       });
 
       if (!result.ok) {
-        if (result.reason !== 'cancelled') {
-          const failure = statusForFailure(result.reason, currentSettings.aiModel);
-          setAiStatus(failure.state, failure.message);
-        }
+        handleFailedSuggestion(result.reason);
         return { requestId, ok: false, reason: result.reason };
       }
 
-      setAiStatus('ready', 'Local AI ready.');
+      setAiStatus('ready', 'AI is ready.');
       return { requestId, ok: true, sentences: result.sentences };
     } catch (_error) {
-      const failure = statusForFailure('unavailable', currentSettings.aiModel);
-      setAiStatus(failure.state, failure.message);
+      handleFailedSuggestion('unavailable');
       return { requestId, ok: false, reason: 'unavailable' };
     } finally {
       if (activeSuggestion === active) activeSuggestion = null;
@@ -310,35 +260,21 @@ function registerIpc() {
 
   ipcMain.handle('ai:setup-state', (event) => {
     requireTrustedSender(event);
-    return setupService ? setupService.getState() : { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
-  });
-
-  ipcMain.handle('ai:setup-check', async (event, options) => {
-    requireTrustedSender(event);
-    if (!setupService) return { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
-    return setupService.check({ automatic: Boolean(options && options.automatic) });
+    return setupService.getState();
   });
 
   ipcMain.handle('ai:setup-download', (event) => {
     requireTrustedSender(event);
-    if (!setupService) return { ok: false, state: { status: 'error', percent: 0, message: 'The AI model could not be downloaded. Press Try again.', reason: 'other' } };
-    Promise.resolve(setupService.startDownload()).catch(() => {});
-    return { ok: true, state: setupService.getState() };
+    currentSettings = settingsStore.save({ aiDownloadPaused: false });
+    startAi({ download: true });
+    return setupService.getState();
   });
 
-  ipcMain.handle('ai:setup-cancel', (event) => {
+  ipcMain.handle('ai:setup-pause', (event) => {
     requireTrustedSender(event);
-    return setupService ? setupService.cancelDownload() : { status: 'model_missing', percent: 0, message: 'Download cancelled. Press Download to resume.', reason: '' };
-  });
-
-  ipcMain.handle('ai:setup-open-download', async (event) => {
-    requireTrustedSender(event);
-    try {
-      await shell.openExternal(OLLAMA_DOWNLOAD_URL);
-      return { ok: true };
-    } catch (_error) {
-      return { ok: false };
-    }
+    const state = setupService.pause();
+    if (state.status === 'paused') currentSettings = settingsStore.save({ aiDownloadPaused: true });
+    return state;
   });
 }
 
@@ -394,7 +330,6 @@ function createWindow() {
   });
   mainWindow.on('closed', () => {
     cancelActiveSuggestion();
-    cancelWarmup();
     mainWindow = null;
   });
 
@@ -425,35 +360,25 @@ if (!gotSingleInstanceLock) {
     settingsStore = createSettingsStore({ directory: app.getPath('userData') });
     currentSettings = settingsStore.load();
     wordStore = createWordStore({ directory: app.getPath('userData') });
-    ollamaClient = createOllamaClient();
+    const modelFile = createModelFile({ directory: MODEL_DIR });
+    engine = createEngine({ engineDir: ENGINE_DIR, modelPath: modelFile.filePath });
+    engineClient = createEngineClient({ engine });
     setupService = createAiSetupService({
-      client: ollamaClient,
+      client: engineClient,
+      modelFile,
+      isEngineInstalled: engine.isInstalled,
       onState: handleSetupState,
-      checkTimeoutMs: 5000,
       warmupTimeoutMs: WARMUP_TIMEOUT_MS
     });
     registerIpc();
     createWindow();
-    warmupCurrentModel();
+    startAi();
   });
 
-  app.on('before-quit', (event) => {
-    if (quitAfterUnload) return;
-    quitAfterUnload = true;
-    event.preventDefault();
-    if (gotSingleInstanceLock) app.releaseSingleInstanceLock();
-    cancelActiveSuggestion();
-    cancelWarmup();
-    if (setupService) setupService.dispose();
-    const model = currentSettings && currentSettings.aiModel;
-    if (ollamaClient && model) {
-      ollamaClient
-        .unload({ model, timeoutMs: 2500 })
-        .catch(() => {})
-        .finally(() => app.quit());
-    } else {
-      app.quit();
-    }
+  // A part-finished download stays on disk and carries on next time.
+  app.on('will-quit', () => {
+    stopAi();
+    if (engine) engine.dispose();
   });
 
   app.on('window-all-closed', () => {

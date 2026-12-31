@@ -74,7 +74,7 @@ test('privacy text and docs describe words.json and keep uninstall data', () => 
   assert.match(html, /Settings and your word buttons are saved on this PC only\. Nothing you type in the main box or say is saved\./);
   assert.match(readme, /words\.json/);
   assert.match(readme, /holds only the words changed for each tab/);
-  assert.match(readme, /Uninstalling Saybridge leaves Ollama and its downloaded models untouched\. It keeps `settings\.json` and `words\.json`/);
+  assert.match(readme, /Uninstalling Saybridge also removes the downloaded AI model\. It keeps `settings\.json` and `words\.json`/);
   assert.match(readme, /Nothing typed in the main box or said is saved or logged\./);
   assert.match(changelog, /Change word buttons/);
   assert.match(changelog, /words\.json/);

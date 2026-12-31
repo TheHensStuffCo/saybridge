@@ -306,7 +306,6 @@
         'textSize',
         'highContrast',
         'aiEnabled',
-        'aiModel',
         'repeatIgnoreMs'
       ];
       let changed = false;
@@ -316,7 +315,7 @@
           if (patch[key] !== settings[key]) {
             settings[key] = patch[key];
             changed = true;
-            if (key === 'aiEnabled' || key === 'aiModel') aiChanged = true;
+            if (key === 'aiEnabled') aiChanged = true;
           }
         }
       });

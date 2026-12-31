@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+Saybridge is an early trial version for Windows 11.
+
+- The AI is now built into Saybridge. There is no other program to install.
+- One-click installer: no questions, and Saybridge opens when it finishes.
+- The first time it opens, Saybridge downloads its AI model by itself (about 2.5 GB, once) and shows the progress. The download can be paused, and it carries on after a lost connection or a restart. Quick buttons and exact words work the whole time.
+- "not breathe" now offers "I cannot breathe."
+- The AI model choice in Settings is gone, because the AI is always the one that was tested with Saybridge.
+- Uninstalling also removes the AI model. It keeps settings.json and words.json.
+- If you used an earlier version, Saybridge no longer uses Ollama. You can uninstall Ollama if nothing else needs it.
+
 ## 0.3.0
 
 Saybridge is an early trial version for Windows 11.

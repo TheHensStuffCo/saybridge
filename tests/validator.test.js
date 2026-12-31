@@ -390,6 +390,9 @@ test('trouble breathing or swallowing never becomes not wanting to', () => {
   assert.equal(keptCount('no breathe', 'I do not want to breathe.'), 0);
   assert.equal(keptCount("can't breathe", 'I do not want to breathe.'), 0);
   assert.equal(keptCount('not swallow', 'I do not want to swallow.'), 0);
+  assert.equal(keptCount('not breathe', 'No breathing for me.'), 0);
+  assert.equal(keptCount('not breathe', 'Please, not breathe.'), 0);
+  assert.equal(keptCount('not swallow', 'I do not swallow.'), 0);
   assert.equal(keptCount('not breathe', "I can't breathe."), 1);
   assert.equal(keptCount("can't breathe help", "Help, I can't breathe!"), 1);
   assert.equal(keptCount('not want swallow', 'I do not want to swallow.'), 1);

@@ -3,9 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createController } = require('../src/renderer/controller');
-const { createOllamaClient } = require('../src/main/ollama-client');
 const { QUICK_BUTTONS, DEFAULT_SETTINGS } = require('../src/shared/constants');
-const { getUnusedPort } = require('./helpers/fake-ollama');
 
 function createFakeSpeech(options) {
   const settings = options || {};
@@ -78,12 +76,9 @@ test('nothing is spoken until a sentence, quick button, or Say again is pressed'
   assert.equal(speech.calls[2].text, 'Yes.');
 });
 
-test('quick buttons and exact words work when Ollama is stopped', async () => {
-  const unusedPort = await getUnusedPort();
-  const client = createOllamaClient({ port: unusedPort, timeoutMs: 1500 });
+test('quick buttons and exact words work when the AI is not there', async () => {
   const ai = {
-    suggest: (_id, text) =>
-      client.suggest({ text, model: 'qwen3:4b', timeoutMs: 1500 }),
+    suggest: () => Promise.resolve({ ok: false, reason: 'unavailable' }),
     cancel() {}
   };
   const { controller, speech, clock } = makeController({ ai });

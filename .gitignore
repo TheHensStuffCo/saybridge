@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-signed/
+vendor/
 *.log
 .DS_Store
 Thumbs.db

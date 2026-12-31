@@ -21,7 +21,7 @@ function withTempDir(run) {
   }
 }
 
-test('settings normalize ranges, sizes, booleans, and refuse cloud model names', () => {
+test('settings normalize ranges, sizes, booleans, and drop the old AI model name', () => {
   const normalized = normalizeSettings({
     voiceURI: 'Fake Local Voice',
     speed: 9,
@@ -29,7 +29,8 @@ test('settings normalize ranges, sizes, booleans, and refuse cloud model names',
     textSize: 99,
     highContrast: true,
     aiEnabled: false,
-    aiModel: 'qwen3:cloud',
+    aiModel: 'qwen3:4b',
+    aiDownloadPaused: 'yes',
     repeatIgnoreMs: 12345,
     sentence: 'This must never be saved.',
     unknown: true
@@ -42,7 +43,7 @@ test('settings normalize ranges, sizes, booleans, and refuse cloud model names',
     textSize: 32,
     highContrast: true,
     aiEnabled: false,
-    aiModel: DEFAULT_SETTINGS.aiModel,
+    aiDownloadPaused: false,
     repeatIgnoreMs: 2000
   });
   assert.equal(Object.prototype.hasOwnProperty.call(normalized, 'sentence'), false);

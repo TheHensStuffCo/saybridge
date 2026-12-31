@@ -1,8 +1,13 @@
 'use strict';
 
-const { createOllamaClient, DEFAULT_TIMEOUT_MS } = require('../src/main/ollama-client');
+const path = require('node:path');
+const { createEngine } = require('../src/main/engine');
+const { createEngineClient, DEFAULT_TIMEOUT_MS } = require('../src/main/engine-client');
+const { MODEL } = require('../src/main/model-file');
 
-const MODEL = 'qwen3:4b';
+const MODEL_PATH =
+  (process.argv[2] && path.resolve(process.argv[2])) ||
+  path.join(process.env.LOCALAPPDATA || '', 'Saybridge', 'models', MODEL.fileName);
 const PHRASES = [
   'water cold please',
   'not hungry',
@@ -37,7 +42,16 @@ function reasonsText(reasons) {
 }
 
 async function main() {
-  const client = createOllamaClient();
+  const engine = createEngine({
+    engineDir: path.join(__dirname, '..', 'vendor', 'engine'),
+    modelPath: MODEL_PATH
+  });
+  const client = createEngineClient({ engine });
+  const warm = await client.warmup();
+  if (!warm.ok) {
+    engine.dispose();
+    throw new Error(warm.reason);
+  }
   const rows = [];
   let keptCount = 0;
   let rawCount = 0;
@@ -49,7 +63,6 @@ async function main() {
     try {
       result = await client.suggest({
         text: phrase,
-        model: MODEL,
         timeoutMs: DEFAULT_TIMEOUT_MS
       });
     } catch (_error) {
@@ -81,7 +94,8 @@ async function main() {
     }
   }
 
-  console.log('Model: ' + MODEL + ' at 127.0.0.1:11434');
+  engine.dispose();
+  console.log('Model: ' + MODEL.name + ', processor only: ' + engine.isCpuOnly());
   console.log('');
   console.log('| # | Input | Raw sentence(s): kept or discarded and why | Seconds |');
   console.log('|---:|---|---|---:|');
@@ -94,7 +108,7 @@ async function main() {
   console.log('Raw choices returned: ' + rawCount + '; kept: ' + keptCount + '; discarded: ' + (rawCount - keptCount));
 }
 
-main().catch(() => {
-  console.error('Real model check failed to start.');
+main().catch((error) => {
+  console.error('Real model check failed to start: ' + error.message);
   process.exitCode = 1;
 });

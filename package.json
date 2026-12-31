@@ -1,6 +1,6 @@
 {
   "name": "saybridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Assistive speech app that turns a few words into a spoken sentence.",
@@ -12,8 +12,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "get:engine": "node scripts/get-engine.js",
     "check:model": "node scripts/real-model-check.js",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "node scripts/get-engine.js && electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -37,6 +38,12 @@
       "LICENSE",
       "data/english-words-LICENSE.txt"
     ],
+    "extraResources": [
+      {
+        "from": "vendor/engine",
+        "to": "engine"
+      }
+    ],
     "win": {
       "icon": "build/icon.ico",
       "target": [
@@ -50,15 +57,15 @@
     },
     "nsis": {
       "include": "build/installer.nsh",
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
       "allowElevation": false,
-      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Saybridge",
-      "uninstallDisplayName": "Saybridge 0.3.0",
-      "deleteAppDataOnUninstall": false
+      "uninstallDisplayName": "Saybridge 0.4.0",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
     }
   }
 }

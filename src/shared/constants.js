@@ -44,7 +44,7 @@
     textSize: 22,
     highContrast: false,
     aiEnabled: true,
-    aiModel: 'qwen3:4b',
+    aiDownloadPaused: false,
     repeatIgnoreMs: 500
   });
 

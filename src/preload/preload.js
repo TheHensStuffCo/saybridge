@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('saybridge', Object.freeze({
   getAppInfo: () => ipcRenderer.invoke('app:get-info'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  getWords: () => ipcRenderer.invoke('words:get'),
+  saveWords: (tabId, words) => ipcRenderer.invoke('words:save', { tabId, words }),
   getAiStatus: () => ipcRenderer.invoke('ai:get-status'),
   listModels: () => ipcRenderer.invoke('ai:list-models'),
   suggest: (requestId, text) => ipcRenderer.invoke('ai:suggest', { requestId, text }),

@@ -134,10 +134,17 @@
           <p class="hint">Stop always works at once.</p>
         </div>
       </section>
+
+      <section class="settings-group" aria-labelledby="word-settings-heading">
+        <h3 id="word-settings-heading">Word buttons</h3>
+        <div class="field">
+          <button id="word-settings-open" class="btn" type="button" aria-haspopup="dialog" aria-controls="word-dialog">Change word buttons</button>
+        </div>
+      </section>
     </div>
 
     <div class="settings-foot">
-      <p id="settings-privacy" class="privacy">Settings are saved on this PC only. Nothing you write or say is saved.</p>
+      <p id="settings-privacy" class="privacy">Settings and your word buttons are saved on this PC only. Nothing you type in the main box or say is saved.</p>
       <p id="settings-about" class="about"></p>
     </div>
   </dialog>
@@ -184,7 +191,34 @@
     </div>
   </dialog>
 
+  <dialog id="word-dialog" class="settings-dialog word-dialog" aria-labelledby="word-title">
+    <div class="settings-head">
+      <h2 id="word-title">Word buttons</h2>
+    </div>
+    <div class="word-dialog-body">
+      <div id="word-dialog-tabs" class="word-tabs word-dialog-tabs" role="group" aria-label="Word tabs"></div>
+      <p class="word-note">The 12 shaded words stay the same on every tab.</p>
+      <div id="word-fields" class="word-fields"></div>
+      <p id="word-dialog-error" class="word-dialog-error" role="alert" hidden></p>
+      <p id="word-saved" class="word-saved" role="status" aria-live="polite" hidden></p>
+      <div id="word-confirm" class="word-confirm" role="alertdialog" aria-labelledby="word-confirm-title" hidden>
+        <p id="word-confirm-title" class="word-confirm-title">Save your changes?</p>
+        <div class="word-confirm-actions">
+          <button id="word-confirm-save" class="btn primary" type="button">Save</button>
+          <button id="word-confirm-discard" class="btn" type="button">Do not save</button>
+          <button id="word-confirm-keep" class="btn" type="button">Keep editing</button>
+        </div>
+      </div>
+    </div>
+    <div class="word-dialog-actions">
+      <button id="word-restore" class="btn" type="button">Put back the original words</button>
+      <button id="word-cancel" class="btn" type="button">Cancel</button>
+      <button id="word-save" class="btn primary" type="button">Save</button>
+    </div>
+  </dialog>
+
   <script src="../shared/constants.js"></script>
+  <script src="../shared/word-rules.js"></script>
   <script src="./speech.js"></script>
   <script src="./controller.js"></script>
   <script src="./app.js"></script>

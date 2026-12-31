@@ -389,11 +389,15 @@ html[data-text-size="32"] .word-grid {
 }
 
 .btn.word-btn {
+  min-width: 0;
   min-height: 64px;
+  height: auto;
   padding: 4px 3px;
   font-size: max(20px, calc(var(--base) * 0.9));
   font-weight: 600;
+  white-space: normal;
   overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .composer-actions {
@@ -609,6 +613,118 @@ html[data-text-size="32"] .word-grid {
 
 .settings-head .btn {
   min-width: 128px;
+}
+
+.word-dialog {
+  width: min(1040px, calc(100vw - 40px));
+}
+
+.word-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.word-dialog .settings-head {
+  flex: 0 0 auto;
+}
+
+.word-dialog-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.word-dialog-tabs {
+  padding: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.word-note {
+  margin: 0;
+  font-weight: 600;
+}
+
+.word-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.word-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.word-field label {
+  font-size: max(20px, var(--base));
+  font-weight: 600;
+}
+
+.word-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: max(20px, var(--base));
+}
+
+.word-input[aria-invalid="true"] {
+  border-color: var(--primary);
+  border-width: 3px;
+}
+
+.word-error,
+.word-saved,
+.word-dialog-error {
+  margin: 0;
+  font-size: max(20px, calc(var(--base) * 0.9));
+  font-weight: 700;
+}
+
+.word-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--primary);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.word-confirm-title {
+  margin: 0;
+  font-size: max(22px, calc(var(--base) * 1.1));
+  font-weight: 700;
+}
+
+.word-confirm-actions,
+.word-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.word-dialog-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.word-dialog .btn {
+  min-height: 64px;
+  font-size: max(20px, var(--base));
 }
 
 .settings-grid {
@@ -827,7 +943,8 @@ html[data-contrast="high"] .speech-panel,
 html[data-contrast="high"] .btn,
 html[data-contrast="high"] .choice,
 html[data-contrast="high"] .local-badge,
-html[data-contrast="high"] .words-input {
+html[data-contrast="high"] .words-input,
+html[data-contrast="high"] .word-input {
   border-width: 3px;
 }
 
@@ -836,7 +953,8 @@ html[data-contrast="high"] .speech-panel button:focus {
 }
 
 @media (max-width: 760px) {
-  .settings-grid {
+  .settings-grid,
+  .word-fields {
     grid-template-columns: 1fr;
   }
 }

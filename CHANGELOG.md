@@ -5,6 +5,7 @@
 Saybridge is an early trial version for Windows 11.
 
 - Adds eight word tabs: Everyday, Breakfast, Lunch, Dinner, Hygiene, Living room, Office and Medical. Every tab shows the same 12 core words in the same places, plus 12 words for that activity. Changing tabs never clears the text, never speaks, and saves nothing; the app always opens on Everyday.
+- Settings has **Change word buttons** for personal words on each tab. Empty boxes remove a button; the 12 shaded core words, tab names, and quick buttons stay fixed. Changes save to words.json beside settings.json, and uninstalling keeps both files.
 - Undo last word, Clear and Make sentences stay in view when the window is short.
 - Adds a sentence check so "not breathe" and "not swallow" cannot become "I do not want to breathe" or "I do not want to swallow".
 

@@ -6,6 +6,7 @@ const { app, BrowserWindow, ipcMain, screen, session, shell } = require('electro
 const brand = require('../brand');
 const packageInfo = require('../../package.json');
 const { createSettingsStore } = require('./settings-store');
+const { createWordStore } = require('./word-store');
 const {
   SETUP_MODEL,
   OLLAMA_DOWNLOAD_URL,
@@ -46,6 +47,7 @@ app.setAppUserModelId('HensStuffCo.Saybridge');
 
 let mainWindow = null;
 let settingsStore = null;
+let wordStore = null;
 let currentSettings = null;
 let ollamaClient = null;
 let setupService = null;
@@ -218,6 +220,25 @@ function registerIpc() {
     currentSettings = settingsStore.save(patch);
     handleAiSettingsChange(before, currentSettings);
     return Object.assign({}, currentSettings);
+  });
+
+  ipcMain.handle('words:get', (event) => {
+    requireTrustedSender(event);
+    if (!wordStore) return { ok: false, tabs: {} };
+    return { ok: true, tabs: wordStore.load() };
+  });
+
+  ipcMain.handle('words:save', (event, payload) => {
+    requireTrustedSender(event);
+    if (!wordStore) return { ok: false, saveFailed: true };
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return { ok: false, errors: [{ index: 0, message: 'This word cannot be saved.' }] };
+    }
+    try {
+      return wordStore.saveTab(payload.tabId, payload.words);
+    } catch (_error) {
+      return { ok: false, saveFailed: true };
+    }
   });
 
   ipcMain.handle('ai:get-status', (event) => {
@@ -403,6 +424,7 @@ if (!gotSingleInstanceLock) {
     lockDownSession(session.defaultSession);
     settingsStore = createSettingsStore({ directory: app.getPath('userData') });
     currentSettings = settingsStore.load();
+    wordStore = createWordStore({ directory: app.getPath('userData') });
     ollamaClient = createOllamaClient();
     setupService = createAiSetupService({
       client: ollamaClient,

@@ -16,6 +16,7 @@ The About line includes `Trial version 0.3.0`, read from `package.json`. The app
 
 - Always-visible quick buttons: Yes, No, Help, Pain, Wait. Pressing one speaks it immediately.
 - A large text box and eight tabs help build a sentence: each tab has the same 12 core words and 12 words for that activity. **My exact words** is always the first choice, and exact words and quick buttons work without AI.
+- Settings has **Change word buttons** for personal words on each tab. An empty box removes that button; the 12 core words, tab names, and quick buttons cannot be changed.
 - With AI on, up to three checked local suggestions appear alongside the exact words. AI suggestions are optional.
 - Large Stop and Say again buttons, and a very large text area that shows the whole sentence being spoken.
 - Works by mouse, touch, or keyboard. Enter in the text box makes sentences and never speaks. The app speaks only after a sentence, quick button, or Say again is pressed.
@@ -29,8 +30,8 @@ The About line includes `Trial version 0.3.0`, read from `package.json`. The app
 
 ## Privacy
 
-- What the person types is not saved or sent over the internet.
-- Nothing the person writes or says is saved or logged. Only settings are stored, in `%APPDATA%\Saybridge\settings.json`.
+- What the person types in the main box is not saved or sent over the internet.
+- Nothing typed in the main box or said is saved or logged. Settings are stored in `%APPDATA%\Saybridge\settings.json`. Custom word buttons are stored in `%APPDATA%\Saybridge\words.json`; that file holds only the words changed for each tab.
 - The internet is used only to download Ollama and the AI model. There is no cloud AI, accounts, telemetry, update checks, microphone, or saved history.
 
 ## Limits
@@ -74,7 +75,7 @@ The signed release is built locally into `dist-signed` with `scripts\electron-bu
 
 The packaged `app.asar` contains only `src`, `data`, `package.json`, `LICENSE`, and the bundled word-list license. Tests, scripts, `.git`, README drafts, screenshots, the icon build folder, and other external files are not packaged. Settings stay in `%APPDATA%\Saybridge`.
 
-The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. The app has no auto-update, tracking, or crash reporting.
+The installer and uninstaller delete only the unused updater copy at `%LOCALAPPDATA%\saybridge-updater\installer.exe` and remove that folder only when it is empty. Uninstalling Saybridge leaves Ollama and its downloaded models untouched. It keeps `settings.json` and `words.json` in `%APPDATA%\Saybridge`. The app has no auto-update, tracking, or crash reporting.
 
 ### Layout and behavior
 
@@ -106,7 +107,7 @@ Each suggestion is checked in ordinary code. It is discarded if it adds or loses
 
 ### Privacy and security
 
-- Nothing the person writes or says is saved or logged. Only settings are stored, in `%APPDATA%\Saybridge\settings.json`.
+- Nothing typed in the main box or said is saved or logged. Settings are stored in `%APPDATA%\Saybridge\settings.json`, and custom word buttons are stored in `%APPDATA%\Saybridge\words.json`; that file holds only the words changed for each tab.
 - No cloud, accounts, telemetry, update checks, microphone, or saved history.
 - Electron runs with context isolation, sandbox, Node off in the window, strict CSP (`connect-src 'none'`), sender checks on all IPC, denied navigation/new windows, denied permission requests, no spellchecker, and the AI origin locked to `127.0.0.1:11434` in the main process.
 

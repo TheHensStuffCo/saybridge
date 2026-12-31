@@ -2,6 +2,7 @@
   'use strict';
 
   const constants = window.SFMConstants;
+  const wordRules = window.SFMWordRules;
   const createSpeech = window.SFMSpeech.createSpeech;
   const createController = window.SFMController.createController;
 
@@ -10,6 +11,19 @@
     quickButtons: document.getElementById('quick-buttons'),
     wordTabs: document.getElementById('word-tabs'),
     wordButtons: document.getElementById('word-buttons'),
+    wordSettingsOpen: document.getElementById('word-settings-open'),
+    wordDialog: document.getElementById('word-dialog'),
+    wordDialogTabs: document.getElementById('word-dialog-tabs'),
+    wordFields: document.getElementById('word-fields'),
+    wordDialogError: document.getElementById('word-dialog-error'),
+    wordSaved: document.getElementById('word-saved'),
+    wordSave: document.getElementById('word-save'),
+    wordCancel: document.getElementById('word-cancel'),
+    wordRestore: document.getElementById('word-restore'),
+    wordConfirm: document.getElementById('word-confirm'),
+    wordConfirmSave: document.getElementById('word-confirm-save'),
+    wordConfirmDiscard: document.getElementById('word-confirm-discard'),
+    wordConfirmKeep: document.getElementById('word-confirm-keep'),
     wordsInput: document.getElementById('words-input'),
     undo: document.getElementById('undo'),
     clear: document.getElementById('clear'),
@@ -73,6 +87,14 @@
   let latestSetupState = { status: 'checking', percent: 0, message: 'Checking for Ollama...', reason: '' };
   let setupPollTimer = null;
   let setupCheckInFlight = false;
+  let customWords = {};
+  let activeWordSetId = constants.WORD_SETS[0].id;
+  let editingWordSetId = constants.WORD_SETS[0].id;
+  const wordTabButtons = [];
+  const wordBoxes = [];
+  const wordErrors = [];
+  let wordBaseline = [];
+  let pendingWordAction = null;
 
   function createButton(label, className, onClick) {
     const button = document.createElement('button');
@@ -227,12 +249,21 @@
     elements.wordButtons.appendChild(button);
   }
 
+  function wordsForTab(id) {
+    if (Object.prototype.hasOwnProperty.call(customWords, id)) {
+      return customWords[id].slice();
+    }
+    const set = constants.WORD_SETS.find(function (item) { return item.id === id; });
+    return set ? set.words.slice() : [];
+  }
+
   function showWordSet(id) {
     const set = constants.WORD_SETS.find(function (item) { return item.id === id; });
     if (!set) return;
+    activeWordSetId = id;
     elements.wordButtons.textContent = '';
     constants.CORE_WORDS.forEach(function (word) { addWordButton(word, 'btn word-btn core-word'); });
-    set.words.forEach(function (word) { addWordButton(word, 'btn word-btn'); });
+    wordsForTab(id).forEach(function (word) { addWordButton(word, 'btn word-btn'); });
     Array.from(elements.wordTabs.children).forEach(function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.wordSet === id));
     });
@@ -286,6 +317,266 @@
     probe.appendChild(probeText);
     document.body.appendChild(probe);
     choiceProbe = { root: probe, text: probeText };
+  }
+
+  function wordValuesFromWords(words) {
+    const values = [];
+    for (let index = 0; index < wordRules.MAX_WORDS_PER_TAB; index += 1) {
+      values.push(typeof words[index] === 'string' ? words[index] : '');
+    }
+    return values;
+  }
+
+  function currentWordValues() {
+    return wordBoxes.map(function (box) { return box.value; });
+  }
+
+  function clearWordErrors() {
+    wordErrors.forEach(function (error) {
+      error.textContent = '';
+      error.hidden = true;
+    });
+    wordBoxes.forEach(function (box) { box.removeAttribute('aria-invalid'); });
+  }
+
+  function hideWordMessages() {
+    elements.wordDialogError.textContent = '';
+    elements.wordDialogError.hidden = true;
+    elements.wordSaved.textContent = '';
+    elements.wordSaved.hidden = true;
+  }
+
+  function showWordValidationErrors(errors) {
+    clearWordErrors();
+    hideWordMessages();
+    let firstIndex = -1;
+    (errors || []).forEach(function (error) {
+      if (!error || !Number.isInteger(error.index) || error.index < 0 || error.index >= wordBoxes.length) return;
+      if (firstIndex === -1) firstIndex = error.index;
+      wordErrors[error.index].textContent = error.message;
+      wordErrors[error.index].hidden = false;
+      wordBoxes[error.index].setAttribute('aria-invalid', 'true');
+    });
+    if (firstIndex >= 0) wordBoxes[firstIndex].focus();
+  }
+
+  function showWordSaveFailure() {
+    clearWordErrors();
+    hideWordMessages();
+    elements.wordDialogError.textContent = 'Your words could not be saved.';
+    elements.wordDialogError.hidden = false;
+  }
+
+  function wordDialogIsDirty() {
+    const values = currentWordValues();
+    return values.some(function (value, index) { return value !== wordBaseline[index]; });
+  }
+
+  function updateWordDialogTabs() {
+    wordTabButtons.forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.wordSet === editingWordSetId));
+    });
+  }
+
+  function fillWordDialog(tabId) {
+    editingWordSetId = tabId;
+    const values = wordValuesFromWords(wordsForTab(tabId));
+    wordBoxes.forEach(function (box, index) { box.value = values[index]; });
+    wordBaseline = values.slice();
+    clearWordErrors();
+    hideWordMessages();
+    updateWordDialogTabs();
+  }
+
+  function hideWordConfirm() {
+    elements.wordConfirm.hidden = true;
+  }
+
+  function showWordConfirm(action) {
+    pendingWordAction = action;
+    elements.wordConfirm.hidden = false;
+    elements.wordConfirmSave.focus();
+  }
+
+  function switchWordTab(tabId) {
+    if (!wordRules.isKnownTabId(tabId)) return;
+    hideWordConfirm();
+    pendingWordAction = null;
+    fillWordDialog(tabId);
+  }
+
+  function requestWordTabSwitch(tabId) {
+    if (tabId === editingWordSetId) return;
+    if (wordDialogIsDirty()) {
+      showWordConfirm({ type: 'tab', tabId: tabId });
+      return;
+    }
+    switchWordTab(tabId);
+  }
+
+  function openWordDialog() {
+    if (!elements.wordDialog) return;
+    fillWordDialog(activeWordSetId);
+    hideWordConfirm();
+    pendingWordAction = null;
+    if (!elements.wordDialog.open) {
+      if (typeof elements.wordDialog.showModal === 'function') elements.wordDialog.showModal();
+      else elements.wordDialog.setAttribute('open', '');
+    }
+    wordTabButtons.forEach(function (button) {
+      if (button.dataset.wordSet === editingWordSetId) button.focus();
+    });
+  }
+
+  function closeWordDialog() {
+    hideWordConfirm();
+    pendingWordAction = null;
+    if (elements.wordDialog && elements.wordDialog.open) elements.wordDialog.close();
+  }
+
+  function requestCloseWordDialog() {
+    if (wordDialogIsDirty()) {
+      showWordConfirm({ type: 'close' });
+      return;
+    }
+    closeWordDialog();
+  }
+
+  async function saveWordDialog() {
+    const tabId = editingWordSetId;
+    const values = currentWordValues();
+    const validation = wordRules.validateTabWords(tabId, values, { allowEmpty: true });
+    if (!validation.ok) {
+      showWordValidationErrors(validation.errors);
+      return false;
+    }
+    let result;
+    try {
+      if (!window.saybridge || typeof window.saybridge.saveWords !== 'function') {
+        throw new Error('missing');
+      }
+      result = await window.saybridge.saveWords(tabId, values);
+    } catch (_error) {
+      result = { ok: false, saveFailed: true };
+    }
+    if (!result || !result.ok) {
+      if (result && Array.isArray(result.errors) && result.errors.length) {
+        showWordValidationErrors(result.errors);
+      } else {
+        showWordSaveFailure();
+      }
+      return false;
+    }
+    customWords = wordRules.sanitizeStoredTabs(result.tabs || {});
+    const savedValues = wordValuesFromWords(wordsForTab(tabId));
+    wordBoxes.forEach(function (box, index) { box.value = savedValues[index]; });
+    wordBaseline = savedValues.slice();
+    clearWordErrors();
+    hideWordMessages();
+    elements.wordSaved.textContent = 'Saved.';
+    elements.wordSaved.hidden = false;
+    showWordSet(activeWordSetId);
+    return true;
+  }
+
+  async function confirmWordSave() {
+    const action = pendingWordAction;
+    hideWordConfirm();
+    pendingWordAction = null;
+    const saved = await saveWordDialog();
+    if (!saved) return;
+    if (action && action.type === 'close') {
+      closeWordDialog();
+    } else if (action && action.type === 'tab') {
+      switchWordTab(action.tabId);
+    }
+  }
+
+  function confirmWordDiscard() {
+    const action = pendingWordAction;
+    hideWordConfirm();
+    pendingWordAction = null;
+    if (action && action.type === 'close') {
+      closeWordDialog();
+    } else if (action && action.type === 'tab') {
+      switchWordTab(action.tabId);
+    }
+  }
+
+  function confirmWordKeepEditing() {
+    hideWordConfirm();
+    pendingWordAction = null;
+    if (wordBoxes.length) wordBoxes[0].focus();
+  }
+
+  function restoreOriginalWords() {
+    const values = wordValuesFromWords(wordRules.originalWordsFor(editingWordSetId) || []);
+    wordBoxes.forEach(function (box, index) { box.value = values[index]; });
+    clearWordErrors();
+    hideWordMessages();
+  }
+
+  function buildWordDialogControls() {
+    constants.WORD_SETS.forEach(function (set) {
+      const button = createButton(set.label, 'btn word-tab', function () {
+        requestWordTabSwitch(set.id);
+      });
+      button.dataset.wordSet = set.id;
+      elements.wordDialogTabs.appendChild(button);
+      wordTabButtons.push(button);
+    });
+    for (let index = 0; index < wordRules.MAX_WORDS_PER_TAB; index += 1) {
+      const row = document.createElement('div');
+      row.className = 'word-field';
+      const label = document.createElement('label');
+      label.htmlFor = 'word-input-' + (index + 1);
+      label.textContent = 'Word ' + (index + 1);
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = 'word-input-' + (index + 1);
+      input.className = 'word-input';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('aria-describedby', 'word-error-' + (index + 1));
+      input.addEventListener('input', function () {
+        clearWordErrors();
+        hideWordMessages();
+      });
+      const error = document.createElement('p');
+      error.id = 'word-error-' + (index + 1);
+      error.className = 'word-error';
+      error.setAttribute('role', 'alert');
+      error.hidden = true;
+      row.appendChild(label);
+      row.appendChild(input);
+      row.appendChild(error);
+      elements.wordFields.appendChild(row);
+      wordBoxes.push(input);
+      wordErrors.push(error);
+    }
+  }
+
+  function bindWordEvents() {
+    elements.wordSettingsOpen.addEventListener('click', openWordDialog);
+    elements.wordSave.addEventListener('click', saveWordDialog);
+    elements.wordCancel.addEventListener('click', requestCloseWordDialog);
+    elements.wordRestore.addEventListener('click', restoreOriginalWords);
+    elements.wordConfirmSave.addEventListener('click', confirmWordSave);
+    elements.wordConfirmDiscard.addEventListener('click', confirmWordDiscard);
+    elements.wordConfirmKeep.addEventListener('click', confirmWordKeepEditing);
+    elements.wordDialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      if (!elements.wordConfirm.hidden) {
+        confirmWordKeepEditing();
+        return;
+      }
+      requestCloseWordDialog();
+    });
+    elements.wordDialog.addEventListener('close', function () {
+      hideWordConfirm();
+      pendingWordAction = null;
+      if (elements.wordSettingsOpen) elements.wordSettingsOpen.focus();
+    });
   }
 
   function populateVoiceSelect() {
@@ -686,6 +977,7 @@
       if (controller) controller.sayAgain();
     });
 
+    bindWordEvents();
     bindSettingsEvents();
     window.addEventListener('resize', fitAllText);
   }
@@ -708,6 +1000,16 @@
       savedSettings = null;
     }
 
+    let savedWords = null;
+    try {
+      if (window.saybridge && typeof window.saybridge.getWords === 'function') {
+        savedWords = await window.saybridge.getWords();
+      }
+    } catch (_error) {
+      savedWords = null;
+    }
+    customWords = wordRules.sanitizeStoredTabs(savedWords && savedWords.ok ? savedWords.tabs : {});
+
     if (appInfo && appInfo.appName) {
       document.title = appInfo.appName;
       elements.appName.textContent = appInfo.appName;
@@ -724,6 +1026,7 @@
     }
 
     buildStaticControls();
+    buildWordDialogControls();
     bindEvents();
 
     const synth = window.speechSynthesis || null;
